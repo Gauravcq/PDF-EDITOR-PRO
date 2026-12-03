@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>PDF Editor Pro X</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -90,14 +90,15 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 .thumb-item{border:2px solid transparent;border-radius:var(--radius-sm);padding:2px;cursor:pointer;transition:var(--transition);position:relative}
 .thumb-item:hover{border-color:var(--border-hover)}
 .thumb-item.active{border-color:var(--accent)}
-.thumb-item canvas{width:100%;display:block;border-radius:3px}
+.thumb-item canvas{height:auto;width:100%;display:block;border-radius:3px}
 .thumb-num{position:absolute;bottom:5px;right:5px;background:rgba(0,0,0,.7);color:#fff;font-size:.62rem;padding:1px 5px;border-radius:3px}
 
 /* VIEWER */
-#viewerArea{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:16px;gap:10px;position:relative;background:var(--bg-primary);-webkit-overflow-scrolling:touch}
+#viewerArea{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;padding:16px;gap:30px;position:relative;background:var(--bg-primary);-webkit-overflow-scrolling:touch}
 .page-wrapper{position:relative;box-shadow:var(--shadow);border-radius:4px;background:#fff;flex-shrink:0}
 .page-wrapper canvas{display:block;border-radius:4px}
-.page-label{text-align:center;font-size:.68rem;color:var(--text-muted);margin-top:3px;padding-bottom:5px}
+.page-label{position:absolute;top:calc(100% + 5px);left:0;width:100%;text-align:center;font-size:.68rem;color:var(--text-muted)}
+#viewerArea>.page-wrapper{margin:0 auto}
 .page-wrapper .annotation-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .page-wrapper .annotation-layer>*{pointer-events:auto}
 /* Interactive overlay for click-to-place */
@@ -110,7 +111,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 #toolPanel{width:0;overflow:hidden;background:var(--bg-secondary);border-left:1px solid var(--border);transition:width .25s ease;display:flex;flex-direction:column;z-index:60}
 #toolPanel.open{width:300px}
 .tool-header{padding:10px 14px;font-weight:700;font-size:.9rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
-.tool-header .close-btn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);transition:var(--transition);font-size:16px}
+.modal-header .close-btn,.tool-header .close-btn{width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);transition:var(--transition);font-size:16px}
 .tool-header .close-btn:hover{background:var(--bg-tertiary)}
 .tool-body{flex:1;overflow-y:auto;padding:12px 14px;-webkit-overflow-scrolling:touch}
 .tool-section{margin-bottom:16px}
@@ -205,7 +206,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 
 /* Watermark drag handle on page */
 .wm-drag-overlay{position:absolute;border:2px dashed var(--accent);background:rgba(99,102,241,.08);cursor:move;z-index:4;display:flex;align-items:center;justify-content:center;touch-action:none;border-radius:4px;user-select:none}
-.wm-drag-overlay .wm-label{color:var(--accent);font-size:.7rem;font-weight:600;pointer-events:none;text-align:center;padding:4px}
+.wm-drag-overlay .wm-label{pointer-events:none;text-align:center}
 .wm-drag-overlay .wm-resize{position:absolute;bottom:-6px;right:-6px;width:14px;height:14px;background:var(--accent);border:2px solid #fff;border-radius:50%;cursor:nwse-resize;touch-action:none}
 
 /* Click placement crosshair hint */
@@ -219,7 +220,10 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
   #sidebar{position:fixed;left:0;top:0;height:100%;z-index:200;transform:translateX(-100%);width:260px;min-width:260px}
   #sidebar.mobile-open{transform:translateX(0)}
   #mobileNav{display:block}
-  #toolPanel.open{width:100%;position:fixed;right:0;top:0;z-index:200;height:calc(100% - 56px)}
+  #modeBar{bottom:64px}
+  #app{height:100dvh}
+  #tabBar{min-width:90px}
+  #toolPanel.open{width:100%;position:fixed;right:0;top:var(--topbar-h);z-index:140;height:calc(100% - var(--topbar-h) - 56px)}
   #statusBar{display:none}
   #topbar{gap:2px;padding:0 4px}
   .tb{width:30px;height:30px}
@@ -235,6 +239,18 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 }
 
 .hidden{display:none!important}
+.hint{font-size:.73rem;color:var(--text-muted);margin-bottom:8px}
+#modeBar{position:fixed;left:50%;transform:translateX(-50%);bottom:34px;z-index:250;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:94vw;padding:8px 12px;background:var(--bg-card);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow-lg);font-size:.78rem;font-weight:600}
+.sel-box{position:absolute;border:2px dashed var(--accent);background:rgba(99,102,241,.2);pointer-events:none}
+.redact-box{position:absolute;background:rgba(0,0,0,.75);border:1px solid var(--error);z-index:2;pointer-events:none}
+.search-hit{position:absolute;background:rgba(255,200,0,.4);z-index:2;pointer-events:none}
+.search-hit.current{background:rgba(255,120,0,.5);outline:2px solid #f97316}
+.org-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.org-card{border:2px solid var(--border);border-radius:var(--radius-sm);padding:5px;text-align:center;font-size:.7rem;cursor:grab;user-select:none}
+.org-card.sel{border-color:var(--accent);background:var(--accent-glow)}
+.org-thumb{aspect-ratio:1/1.2;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.org-thumb canvas{max-width:100%;max-height:100%}
+@media(max-width:768px){#modeBar{bottom:64px}}
 .checkbox-row{display:flex;align-items:center;gap:8px;font-size:.8rem;cursor:pointer}
 .checkbox-row input[type="checkbox"]{accent-color:var(--accent);width:16px;height:16px}
 .kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-radius:3px;font-size:.7rem;background:var(--bg-tertiary);font-family:monospace}
@@ -264,7 +280,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       <span class="brand-text">PDF Editor Pro X</span>
     </div>
     <nav class="sidebar-nav" id="sidebarNav"></nav>
-    <div class="credit">Developed by Vaibhav And Team</div>
+    <div class="credit">Developed by Vaibhav & Team</div>
   </aside>
   <div id="main">
     <header id="topbar">
@@ -340,7 +356,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
   </div>
 </div>
 <div class="context-menu" id="contextMenu"></div>
-<div class="placement-hint hidden" id="placementHint">Click on page to place</div>
+<div id="modeBar" class="hidden"></div>
 
 <script>
 'use strict';
@@ -353,7 +369,7 @@ const el=(tag,a={},ch=[])=>{const e=document.createElement(tag);for(const[k,v]of
 const uid=()=>Math.random().toString(36).slice(2,10);
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const sanitizeFn=n=>n.replace(/[^a-zA-Z0-9._\-\s]/g,'_').replace(/\s+/g,' ').trim()||'document';
+const sanitizeFn=n=>n.replace(/[^\p{L}\p{M}\p{N}._\-\s()]/gu,'_').replace(/\s+/g,' ').trim()||'document';
 const isMobile=()=>window.innerWidth<=768;
 const getPointer=(e)=>{const t=e.touches?.[0]||e.changedTouches?.[0];return t?{x:t.clientX,y:t.clientY}:{x:e.clientX,y:e.clientY}};
 
@@ -365,6 +381,10 @@ const NAV_ITEMS=[
   {id:'images',label:'Images',icon:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'},
   {id:'pages',label:'Pages',icon:'<rect x="2" y="3" width="20" height="18" rx="2"/><line x1="8" y1="3" x2="8" y2="21"/>'},
   {id:'drawing',label:'Draw',icon:'<line x1="18" y1="2" x2="22" y2="6"/><path d="M7.5 20.5L2 22l1.5-5.5L17 3l4 4L7.5 20.5z"/>'},
+  {id:'markup',label:'Markup',icon:'<path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'},
+  {id:'forms',label:'Forms',icon:'<rect x="3" y="3" width="18" height="18" rx="2"/><polyline points="7 9 9 11 12 7"/><line x1="7" y1="16" x2="17" y2="16"/>'},
+  {id:'search',label:'Search',icon:'<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16" y2="16"/>'},
+  {id:'convert',label:'Convert',icon:'<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>'},
   {id:'links',label:'Links',icon:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'},
   {id:'advanced',label:'Advanced',icon:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'},
   {id:'history',label:'History',icon:'<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>'}
@@ -390,7 +410,7 @@ const StorageEngine=(()=>{
   const add=(name,bytes)=>{const id=uid();const d=mkDoc(id,name,bytes);docs.set(id,d);return d};
   const remove=id=>{docs.delete(id);if(activeId===id)activeId=null};
   const get=id=>docs.get(id);const active=()=>docs.get(activeId);const setActive=id=>{activeId=id};const activeID=()=>activeId;const all=()=>[...docs.values()];const count=()=>docs.size;
-  const pushHist=(d,label='Edit')=>{if(!d)return;if(d.historyIdx<d.history.length-1)d.history=d.history.slice(0,d.historyIdx+1);if(d.history.length>=20)d.history.shift();d.history.push({bytes:new Uint8Array(d.pdfBytes),label,time:Date.now()});d.historyIdx=d.history.length-1;d.modified=true};
+  const pushHist=(d,label='Edit')=>{if(!d)return;if(d.historyIdx<d.history.length-1)d.history=d.history.slice(0,d.historyIdx+1);if(d.history.length>=20)d.history.shift();d.history.push({bytes:new Uint8Array(d.pdfBytes),label,time:Date.now()});while(d.history.length>2&&d.history.reduce((n,h)=>n+h.bytes.length,0)>3e8)d.history.shift();d.historyIdx=d.history.length-1;d.modified=true};
   const undo=d=>{if(!d||d.historyIdx<=0)return null;d.historyIdx--;const s=d.history[d.historyIdx];d.pdfBytes=new Uint8Array(s.bytes);return s};
   const redo=d=>{if(!d||d.historyIdx>=d.history.length-1)return null;d.historyIdx++;const s=d.history[d.historyIdx];d.pdfBytes=new Uint8Array(s.bytes);return s};
   return{add,remove,get,active,setActive,activeID,all,count,pushHist,undo,redo};
@@ -401,9 +421,9 @@ const RenderEngine=(()=>{
   const MAX=3;let running=0;const queue=[];const pool=[];
   const acquire=()=>pool.pop()||document.createElement('canvas');
   const release=c=>{try{c.getContext('2d').clearRect(0,0,c.width,c.height);c.width=0;c.height=0;if(pool.length<50)pool.push(c)}catch(e){}};
-  const renderPage=async(pdf,num,scale=1,rot=0)=>{try{const pg=await pdf.getPage(num);const vp=pg.getViewport({scale,rotation:rot});const c=acquire();c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c}catch(e){return null}};
+  const renderPage=async(pdf,num,scale=1,stale)=>{try{if(stale?.())return null;const pg=await pdf.getPage(num);const vp=pg.getViewport({scale});const c=acquire();c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c}catch(e){return null}};
   const enqueue=task=>new Promise((res,rej)=>{queue.push({...task,res,rej});process()});
-  const process=async()=>{while(running<MAX&&queue.length){running++;const t=queue.shift();try{t.res(await renderPage(t.pdfDoc,t.pageNum,t.scale,t.rotation))}catch(e){t.rej(e)}finally{running--;updateStatus();process()}}};
+  const process=async()=>{while(running<MAX&&queue.length){running++;const t=queue.shift();try{t.res(await renderPage(t.pdfDoc,t.pageNum,t.scale,t.stale))}catch(e){t.rej(e)}finally{running--;updateStatus();process()}}};
   const renderThumb=async(pdf,num,mw=130)=>{try{const pg=await pdf.getPage(num);const vp0=pg.getViewport({scale:1});const s=mw/vp0.width;const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c}catch(e){return null}};
   const depth=()=>queue.length+running;
   const clear=docId=>{};
@@ -412,131 +432,200 @@ const RenderEngine=(()=>{
 
 /* ── PDFEngine ── */
 const PDFEngine=(()=>{
-  const{PDFDocument,rgb,degrees,StandardFonts,PageSizes}=PDFLib;
-  const load=async b=>PDFDocument.load(b,{ignoreEncryption:true});
-  const parseColor=h=>{const c=h.replace('#','');return{r:parseInt(c.substring(0,2),16)/255,g:parseInt(c.substring(2,4),16)/255,b:parseInt(c.substring(4,6),16)/255}};
-  const resolveTargets=(t,total)=>{if(t==='all')return Array.from({length:total},(_,i)=>i);if(t==='odd')return Array.from({length:total},(_,i)=>i).filter(i=>i%2===0);if(t==='even')return Array.from({length:total},(_,i)=>i).filter(i=>i%2===1);if(t==='current')return[App.getCurrentPageNum()-1];if(typeof t==='string'){const r=[];t.split(',').forEach(p=>{p=p.trim();if(p.includes('-')){const[a,b]=p.split('-').map(Number);for(let i=a;i<=b&&i<=total;i++)r.push(i-1)}else{const n=parseInt(p);if(n>=1&&n<=total)r.push(n-1)}});return r}return Array.from({length:total},(_,i)=>i)};
-  const wmPos=(pos,pw,ph,tw,th)=>{const m=40;return({'top-left':{x:m,y:ph-th-m},'top-center':{x:(pw-tw)/2,y:ph-th-m},'top-right':{x:pw-tw-m,y:ph-th-m},'center-left':{x:m,y:(ph-th)/2},'center':{x:(pw-tw)/2,y:(ph-th)/2},'center-right':{x:pw-tw-m,y:(ph-th)/2},'bottom-left':{x:m,y:m},'bottom-center':{x:(pw-tw)/2,y:m},'bottom-right':{x:pw-tw-m,y:m}})[pos]||{x:(pw-tw)/2,y:(ph-th)/2}};
+  const{PDFDocument,rgb,degrees,StandardFonts,PageSizes,PDFName,PDFString,BlendMode,LineCapStyle,pushGraphicsState,popGraphicsState,concatTransformationMatrix}=PDFLib;
+  const load=async b=>PDFDocument.load(b,{updateMetadata:false});
+  const parseColor=h=>{let c=String(h||'#000000').replace('#','');if(c.length===3)c=[...c].map(x=>x+x).join('');return{r:(parseInt(c.substring(0,2),16)||0)/255,g:(parseInt(c.substring(2,4),16)||0)/255,b:(parseInt(c.substring(4,6),16)||0)/255}};
+  const col=h=>{const c=parseColor(h);return rgb(c.r,c.g,c.b)};
+  const num=(v,def)=>Number.isFinite(+v)&&v!==''&&v!=null?+v:def;
 
-  const addText=async(bytes,pageNum,text,o={})=>{const doc=await load(bytes);const pg=doc.getPage(pageNum-1);const font=await doc.embedFont(StandardFonts[o.fontFamily]||StandardFonts.Helvetica);const c=parseColor(o.color||'#000000');pg.drawText(text,{x:o.x??50,y:o.y??700,size:o.fontSize||16,font,color:rgb(c.r,c.g,c.b),opacity:(o.opacity??100)/100,rotate:degrees(o.rotation||0)});return doc.save()};
+  /* "1-3,5" → zero-based indexes. Throws on bad input instead of silently doing nothing */
+  const parseRange=(str,total)=>{const r=[];String(str).split(',').map(s=>s.trim()).filter(Boolean).forEach(p=>{const m=p.match(/^(\d+)\s*(?:-\s*(\d+))?$/);if(!m)throw new Error(`Bad page range "${p}"`);let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let i=a;i<=Math.min(b,total);i++)if(i>=1&&!r.includes(i-1))r.push(i-1)});if(!r.length)throw new Error(`No valid pages in "${str}" (file has ${total})`);return r};
+  const resolveTargets=(t,total,current)=>{const all=Array.from({length:total},(_,i)=>i);if(t==null||t==='all')return all;if(t==='odd')return all.filter(i=>i%2===0);if(t==='even')return all.filter(i=>i%2===1);if(t==='current'){const c=(current||App.getCurrentPageNum())-1;return c<total?[c]:[]}return parseRange(t,total)};
 
-  const addImage=async(bytes,pageNum,imgBytes,imgType,o={})=>{const doc=await load(bytes);const pg=doc.getPage(pageNum-1);let img;if(imgType==='image/png')img=await doc.embedPng(imgBytes);else img=await doc.embedJpg(imgBytes);pg.drawImage(img,{x:o.x??50,y:o.y??600,width:o.width||100,height:o.height||100,opacity:(o.opacity??100)/100,rotate:degrees(o.rotation||0)});return doc.save()};
+  /* Visual space = the page exactly as you see it (crop box + /Rotate), origin bottom-left */
+  const geo=pg=>{const b=pg.getCropBox(),mb=pg.getMediaBox();const x0=Math.max(b.x,mb.x),y0=Math.max(b.y,mb.y);const cw=Math.min(b.x+b.width,mb.x+mb.width)-x0,ch=Math.min(b.y+b.height,mb.y+mb.height)-y0;const r=((pg.getRotation().angle%360)+360)%360;
+    const m=r===90?[0,1,-1,0,x0+cw,y0]:r===180?[-1,0,0,-1,x0+cw,y0+ch]:r===270?[0,-1,1,0,x0,y0+ch]:[1,0,0,1,x0,y0];
+    const pt=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+    return{w:r%180?ch:cw,h:r%180?cw:ch,m,r,x0,y0,cw,ch,rect:(x,y,w,h)=>{const a=pt(x,y),c=pt(x+w,y+h);return[Math.min(a[0],c[0]),Math.min(a[1],c[1]),Math.max(a[0],c[0]),Math.max(a[1],c[1])]}}};
+  const onPage=async(pg,fn)=>{const g=geo(pg);pg.pushOperators(pushGraphicsState(),concatTransformationMatrix(...g.m));await fn(g);pg.pushOperators(popGraphicsState())};
 
-  const addTextWatermark=async(bytes,text,o={})=>{const doc=await load(bytes);const fk=o.fontFamily||'Helvetica';const font=await doc.embedFont(StandardFonts[fk]||StandardFonts.Helvetica);const pages=doc.getPages();const fs=o.fontSize||48;const c=parseColor(o.color||'#cc0000');const op=(o.opacity??30)/100;const rot=o.rotation??315;const targets=resolveTargets(o.pageTarget||'all',pages.length);
-  for(const pi of targets){if(pi<0||pi>=pages.length)continue;const pg=pages[pi];const{width:pw,height:ph}=pg.getSize();
-  if(o.tile){const tw=font.widthOfTextAtSize(text,fs)+60;const th=fs+60;for(let ty=0;ty<ph+th;ty+=th)for(let tx=0;tx<pw+tw;tx+=tw)pg.drawText(text,{x:tx,y:ty,size:fs,font,color:rgb(c.r,c.g,c.b),opacity:op,rotate:degrees(rot)})}
-  else{const tw=font.widthOfTextAtSize(text,fs);const pos=wmPos(o.position||'center',pw,ph,tw,fs);const x=o.customX??pos.x;const y=o.customY??pos.y;pg.drawText(text,{x,y,size:fs,font,color:rgb(c.r,c.g,c.b),opacity:op,rotate:degrees(rot)})}}
-  return doc.save()};
+  /* Text writer: uses real PDF fonts, and falls back to a hi-res image for Hindi, ₹, emoji etc. */
+  const writer=async(doc,family='Helvetica')=>{
+    const font=await doc.embedFont(StandardFonts[family]||StandardFonts.Helvetica);
+    const ok=t=>{try{font.encodeText(t.replace(/[\r\n\t]/g,' '));return true}catch(e){return false}};
+    const cssFont=s=>`${/Bold/.test(family)?'bold ':''}${s}px ${/Courier/.test(family)?'monospace':/Times/.test(family)?'serif':'sans-serif'}`;
+    const K=4,cache=new Map(),mc=document.createElement('canvas').getContext('2d');
+    const lineW=(t,s)=>{if(ok(t))return font.widthOfTextAtSize(t,s);mc.font=cssFont(s*K);return mc.measureText(t).width/K};
+    const lines=t=>String(t).replace(/\r/g,'').replace(/\t/g,'    ').split('\n');
+    const width=(t,s)=>Math.max(0,...lines(t).map(l=>lineW(l,s)));
+    const draw=async(pg,t,{x,y,size,color='#000000',opacity=1,angle=0})=>{
+      const a=angle*Math.PI/180;let i=0;
+      for(const l of lines(t)){
+        const off=i++*size*1.2,lx=x+off*Math.sin(a),ly=y-off*Math.cos(a);if(!l)continue;
+        if(ok(l)){pg.drawText(l,{x:lx,y:ly,size,font,color:col(color),opacity,rotate:degrees(angle)});continue}
+        const key=l+'|'+size+'|'+color;let im=cache.get(key);
+        if(!im){const w=lineW(l,size)+4,h=size*1.7,cv=document.createElement('canvas');cv.width=Math.ceil(w*K);cv.height=Math.ceil(h*K);const cx=cv.getContext('2d');cx.font=cssFont(size*K);cx.fillStyle=color;cx.textBaseline='alphabetic';cx.fillText(l,0,size*1.2*K);
+          const png=await new Promise(r=>cv.toBlob(r,'image/png'));im={img:await doc.embedPng(await png.arrayBuffer()),w:cv.width/K,h:cv.height/K,d:cv.height/K-size*1.2};cache.set(key,im)}
+        pg.drawImage(im.img,{x:lx+im.d*Math.sin(a),y:ly-im.d*Math.cos(a),width:im.w,height:im.h,opacity,rotate:degrees(angle)});
+      }
+    };
+    return{draw,width};
+  };
 
-  const addImageWatermark=async(bytes,imgBytes,imgType,o={})=>{const doc=await load(bytes);let img;if(imgType==='image/png'||imgType==='image/webp')img=await doc.embedPng(imgBytes);else img=await doc.embedJpg(imgBytes);const pages=doc.getPages();const sc=o.scale||0.3;const dims=img.scale(sc);const op=(o.opacity??30)/100;const rot=o.rotation??0;const targets=resolveTargets(o.pageTarget||'all',pages.length);
-  for(const pi of targets){if(pi<0||pi>=pages.length)continue;const pg=pages[pi];const{width:pw,height:ph}=pg.getSize();const pos=wmPos(o.position||'center',pw,ph,dims.width,dims.height);const x=o.customX??pos.x;const y=o.customY??pos.y;pg.drawImage(img,{x,y,width:o.customW||dims.width,height:o.customH||dims.height,opacity:op,rotate:degrees(rot)})}
-  return doc.save()};
+  /* PNG/JPG embed directly; anything else (webp, gif, bmp) is converted to PNG first */
+  const embedImage=async(doc,bytes)=>{const b=new Uint8Array(bytes);if(b[0]===0x89&&b[1]===0x50)return doc.embedPng(b);if(b[0]===0xff&&b[1]===0xd8){try{return await doc.embedJpg(b)}catch(e){}}
+    const bm=await createImageBitmap(new Blob([b]));const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;cv.getContext('2d').drawImage(bm,0,0);const blob=await new Promise(r=>cv.toBlob(r,'image/png'));return doc.embedPng(await blob.arrayBuffer())};
 
-  const deletePage=async(b,i)=>{const d=await load(b);d.removePage(i);return d.save()};
-  const duplicatePage=async(b,i)=>{const d=await load(b);const[c]=await d.copyPages(d,[i]);d.insertPage(i+1,c);return d.save()};
-  const rotatePage=async(b,i,a)=>{const d=await load(b);const p=d.getPage(i);p.setRotation(degrees((p.getRotation().angle+a)%360));return d.save()};
-  const addBlankPage=async(b,i)=>{const d=await load(b);d.insertPage(i!=null?i+1:d.getPageCount(),PageSizes.A4);return d.save()};
-  const movePage=async(b,f,t)=>{const d=await load(b);const[c]=await d.copyPages(d,[f]);d.removePage(f);d.insertPage(f<t?t-1:t,c);return d.save()};
-  const extractPages=async(b,idxs)=>{const s=await load(b);const n=await PDFDocument.create();const c=await n.copyPages(s,idxs);c.forEach(p=>n.addPage(p));return n.save()};
-  const mergePDFs=async arr=>{const m=await PDFDocument.create();for(const b of arr){try{const s=await load(b);const c=await m.copyPages(s,s.getPageIndices());c.forEach(p=>m.addPage(p))}catch(e){}}return m.save()};
+  /* rotate a w×h box around its centre: returns the pdf-lib origin for that centre */
+  const originFor=(cx,cy,w,h,angle,baseline=0)=>{const a=angle*Math.PI/180,dx=-w/2,dy=-h/2+baseline;return{x:cx+dx*Math.cos(a)-dy*Math.sin(a),y:cy+dx*Math.sin(a)+dy*Math.cos(a)}};
+  const bbox=(w,h,angle)=>{const a=angle*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));return{w:w*c+h*s,h:w*s+h*c}};
+  const presetCentre=(pos='center',pw,ph,bw,bh)=>{const m=24;return{x:pos.endsWith('left')?m+bw/2:pos.endsWith('right')?pw-m-bw/2:pw/2,y:pos.startsWith('top')?ph-m-bh/2:pos.startsWith('bottom')?m+bh/2:ph/2}};
+
+  /* All UI rotations are clockwise (same as the on-screen preview) */
+  const addText=async(bytes,pageNum,text,o={})=>{const doc=await load(bytes);const pg=doc.getPage(pageNum-1);const w=await writer(doc,o.fontFamily);const size=num(o.fontSize,16);
+    await onPage(pg,async g=>{const x=num(o.x,50);const y=o.top!=null?g.h-o.top-size:num(o.y,g.h-50);await w.draw(pg,text,{x,y,size,color:o.color,opacity:num(o.opacity,100)/100,angle:-num(o.rotation,0)})});return doc.save()};
+
+  const addImage=async(bytes,pageNum,imgBytes,o={})=>{const doc=await load(bytes);const pg=doc.getPage(pageNum-1);const img=await embedImage(doc,imgBytes);
+    await onPage(pg,async g=>{let w=num(o.width,0),h=num(o.height,0);if(!w&&!h)w=Math.min(200,img.width);if(!w)w=h*img.width/img.height;if(!h)h=w*img.height/img.width;
+      const x=num(o.x,50),y=o.top!=null?g.h-o.top-h:num(o.y,50);const angle=-num(o.rotation,0);const p=originFor(x+w/2,y+h/2,w,h,angle);pg.drawImage(img,{x:p.x,y:p.y,width:w,height:h,opacity:num(o.opacity,100)/100,rotate:degrees(angle)})});return doc.save()};
+
+  const addTextWatermark=async(bytes,text,o={})=>{const doc=await load(bytes);const w=await writer(doc,o.fontFamily);const pages=doc.getPages();const size=num(o.fontSize,48);const opacity=num(o.opacity,30)/100;const angle=-num(o.rotation,315);
+    for(const pi of resolveTargets(o.pageTarget,pages.length,o.current)){const pg=pages[pi];
+      await onPage(pg,async g=>{const tw=w.width(text,size);
+        const at=async(cx,cy)=>{const p=originFor(cx,cy,tw,size,angle,size*0.14);await w.draw(pg,text,{...p,size,color:o.color||'#cc0000',opacity,angle})};
+        if(o.tile){const bb=bbox(tw,size,angle),sx=bb.w+50,sy=bb.h+50;for(let y=sy/2;y<g.h+sy/2;y+=sy)for(let x=sx/2;x<g.w+sx/2;x+=sx)await at(x,y)}
+        else if(o.relX!=null)await at(o.relX*g.w,(1-o.relY)*g.h);
+        else{const bb=bbox(tw,size,angle),c=presetCentre(o.position,g.w,g.h,bb.w,bb.h);await at(c.x,c.y)}})}
+    return doc.save()};
+
+  const addImageWatermark=async(bytes,imgBytes,o={})=>{const doc=await load(bytes);const img=await embedImage(doc,imgBytes);const pages=doc.getPages();const opacity=num(o.opacity,30)/100;const angle=-num(o.rotation,0);
+    for(const pi of resolveTargets(o.pageTarget,pages.length,o.current)){const pg=pages[pi];
+      await onPage(pg,async g=>{let iw=img.width*num(o.scale,.3),ih=img.height*num(o.scale,.3),cx,cy;
+        if(o.relX!=null){iw=o.relW*g.w;ih=iw*(o.aspect||img.height/img.width);cx=o.relX*g.w;cy=(1-o.relY)*g.h}
+        const draw=(x,y)=>{const p=originFor(x,y,iw,ih,angle);pg.drawImage(img,{x:p.x,y:p.y,width:iw,height:ih,opacity,rotate:degrees(angle)})};
+        if(o.tile){const bb=bbox(iw,ih,angle),sx=bb.w+40,sy=bb.h+40;for(let y=sy/2;y<g.h+sy/2;y+=sy)for(let x=sx/2;x<g.w+sx/2;x+=sx)draw(x,y)}
+        else{if(cx==null){const bb=bbox(iw,ih,angle),c=presetCentre(o.position,g.w,g.h,bb.w,bb.h);cx=c.x;cy=c.y}draw(cx,cy)}})}
+    return doc.save()};
+
+  /* ── Page operations ── */
+  /* order: [{i: sourceIndex, rot: extraDegrees}] — reorder / delete / duplicate / rotate in one go */
+  const arrange=async(b,order)=>{if(!order.length)throw new Error('A PDF needs at least one page');const d=await load(b);const src=d.getPages();const seen=new Set(),out=[];
+    for(const o of order){if(!src[o.i])throw new Error('Page number out of range');let p=src[o.i];if(seen.has(o.i)){[p]=await d.copyPages(d,[o.i])}seen.add(o.i);out.push({p,rot:o.rot||0})}
+    for(let i=src.length-1;i>=0;i--)d.removePage(i);
+    out.forEach(({p,rot})=>{d.addPage(p);if(rot)p.setRotation(degrees((p.getRotation().angle+rot+360)%360))});return d.save()};
+  const identity=async b=>(await load(b)).getPageIndices().map(i=>({i}));
+  const deletePages=async(b,idxs)=>arrange(b,(await identity(b)).filter(o=>!idxs.includes(o.i)));
+  const duplicatePage=async(b,i)=>{const o=await identity(b);o.splice(i+1,0,{i});return arrange(b,o)};
+  const rotatePages=async(b,idxs,a)=>{const d=await load(b);idxs.forEach(i=>{const p=d.getPage(i);p.setRotation(degrees((p.getRotation().angle+a+360)%360))});return d.save()};
+  const addBlankPage=async(b,i)=>{const d=await load(b);const ref=d.getPage(Math.min(i??d.getPageCount()-1,d.getPageCount()-1));const g=geo(ref);d.insertPage(i!=null?i+1:d.getPageCount(),[g.w,g.h]);return d.save()};
+  const movePage=async(b,f,t)=>{const o=await identity(b);if(!(f>=0&&f<o.length&&t>=0&&t<o.length))throw new Error(`Page numbers must be 1-${o.length}`);const[x]=o.splice(f,1);o.splice(t,0,x);return arrange(b,o)};
+  const reversePages=async b=>arrange(b,(await identity(b)).reverse());
+  const extractPages=async(b,idxs)=>{const s=await load(b);const n=await PDFDocument.create();(await n.copyPages(s,idxs)).forEach(p=>n.addPage(p));return n.save()};
+  const mergePDFs=async arr=>{const m=await PDFDocument.create();for(const[k,b]of arr.entries()){let s;try{s=await load(b)}catch(e){throw new Error(`File ${k+1} can't be merged (locked or damaged)`)}(await m.copyPages(s,s.getPageIndices())).forEach(p=>m.addPage(p))}return m.save()};
   const splitPDF=async b=>{const s=await load(b);const r=[];for(let i=0;i<s.getPageCount();i++){const d=await PDFDocument.create();const[p]=await d.copyPages(s,[i]);d.addPage(p);r.push(await d.save())}return r};
-  const getMeta=async b=>{const d=await load(b);return{title:d.getTitle()||'',author:d.getAuthor()||'',subject:d.getSubject()||'',creator:d.getCreator()||'',producer:d.getProducer()||'',pages:d.getPageCount()}};
-  const setMeta=async(b,m)=>{const d=await load(b);if(m.title!=null)d.setTitle(m.title);if(m.author!=null)d.setAuthor(m.author);if(m.subject!=null)d.setSubject(m.subject);if(m.creator!=null)d.setCreator(m.creator);return d.save()};
-  const addHeaderFooter=async(b,ht,ft,o={})=>{const d=await load(b);const font=await d.embedFont(StandardFonts.Helvetica);const c=parseColor(o.color||'#666666');const fs=o.fontSize||10;d.getPages().forEach((pg,i)=>{const{width:w,height:h}=pg.getSize();if(ht){const t=ht.replace('{page}',i+1).replace('{total}',d.getPageCount());pg.drawText(t,{x:50,y:h-30,size:fs,font,color:rgb(c.r,c.g,c.b)})}if(ft){const t=ft.replace('{page}',i+1).replace('{total}',d.getPageCount());pg.drawText(t,{x:50,y:20,size:fs,font,color:rgb(c.r,c.g,c.b)})}});return d.save()};
-  const addPageNumbers=async(b,pos='bottom-center',o={})=>{const d=await load(b);const font=await d.embedFont(StandardFonts.Helvetica);const c=parseColor(o.color||'#333333');const fs=o.fontSize||10;const fmt=o.format||'{page}';const sn=o.startNum||1;d.getPages().forEach((pg,i)=>{const{width:w,height:h}=pg.getSize();const t=fmt.replace('{page}',i+sn).replace('{total}',d.getPageCount());const tw=font.widthOfTextAtSize(t,fs);let x,y;if(pos.includes('bottom'))y=20;else y=h-25;if(pos.includes('left'))x=40;else if(pos.includes('right'))x=w-tw-40;else x=(w-tw)/2;pg.drawText(t,{x,y,size:fs,font,color:rgb(c.r,c.g,c.b)})});return d.save()};
-  const drawShape=async(b,pn,s)=>{const d=await load(b);const pg=d.getPage(pn-1);const c=parseColor(s.color||'#000');const op=(s.opacity??100)/100;const bw=s.borderWidth||2;if(s.type==='rectangle')pg.drawRectangle({x:s.x,y:s.y,width:s.w,height:s.h,borderColor:rgb(c.r,c.g,c.b),borderWidth:bw,color:s.filled?rgb(c.r,c.g,c.b):undefined,opacity:s.filled?op:0});else if(s.type==='circle'){const rx=s.w/2,ry=s.h/2;pg.drawEllipse({x:s.x+rx,y:s.y+ry,xScale:rx,yScale:ry,borderColor:rgb(c.r,c.g,c.b),borderWidth:bw,color:s.filled?rgb(c.r,c.g,c.b):undefined,opacity:s.filled?op:0})}else if(s.type==='line')pg.drawLine({start:{x:s.x1,y:s.y1},end:{x:s.x2,y:s.y2},thickness:bw,color:rgb(c.r,c.g,c.b),opacity:op});return d.save()};
-  const getPageSize=async(b,pn)=>{const d=await load(b);const{width,height}=d.getPage(pn).getSize();return{width,height}};
 
-  /* Add a real clickable hyperlink annotation (URI action) + visible text */
-  const addLink=async(bytes,pageNum,url,text,o={})=>{
-    const doc=await load(bytes);
-    const pg=doc.getPage(pageNum-1);
-    const font=await doc.embedFont(StandardFonts[o.fontFamily]||StandardFonts.Helvetica);
-    const{width:pw,height:ph}=pg.getSize();
-    const fs=o.fontSize||12;
-    const c=parseColor(o.color||'#0066cc');
-    const x=o.x??50,y=o.y??(ph-50);
-    const tw=font.widthOfTextAtSize(text,fs);
-    /* Draw the visible text */
-    pg.drawText(text,{x,y,size:fs,font,color:rgb(c.r,c.g,c.b),opacity:1});
-    /* Draw underline */
-    pg.drawLine({start:{x,y:y-2},end:{x:x+tw,y:y-2},thickness:0.8,color:rgb(c.r,c.g,c.b),opacity:0.6});
-    /* Create a real PDF link annotation with URI action */
-    const linkAnnot=doc.context.register(
-      doc.context.obj({
-        Type:'Annot',
-        Subtype:'Link',
-        Rect:[x, y-4, x+tw, y+fs+2],
-        Border:[0,0,0],
-        C:[0,0,1],
-        A:{Type:'Action',S:'URI',URI:PDFLib.PDFString.of(url)}
-      })
-    );
-    /* Append annotation to page's Annots array */
-    const existingAnnots=pg.node.lookup(PDFLib.PDFName.of('Annots'));
-    if(existingAnnots&&existingAnnots instanceof PDFLib.PDFArray){
-      existingAnnots.push(linkAnnot);
-    }else{
-      pg.node.set(PDFLib.PDFName.of('Annots'),doc.context.obj([linkAnnot]));
-    }
-    return doc.save();
-  };
+  /* margins are in points, measured on the page as displayed */
+  const cropPages=async(b,mg,target,current)=>{const d=await load(b);const pages=d.getPages();for(const i of resolveTargets(target,pages.length,current)){const pg=pages[i],g=geo(pg);const w=g.w-mg.left-mg.right,h=g.h-mg.top-mg.bottom;if(w<20||h<20)throw new Error('Crop margins are too large');const r=g.rect(mg.left,mg.bottom,w,h);pg.setCropBox(r[0],r[1],r[2]-r[0],r[3]-r[1])}return d.save()};
+  const resizePages=async(b,sizeName)=>{const d=await load(b);const base=PageSizes[sizeName];for(const pg of d.getPages()){const g=geo(pg);const land=g.w>g.h;let[W,H]=land?[base[1],base[0]]:base;if(g.r%180)[W,H]=[H,W];const s=Math.min(W/g.cw,H/g.ch);pg.scaleContent(s,s);pg.scaleAnnotations(s,s);const x=g.x0*s-(W-g.cw*s)/2,y=g.y0*s-(H-g.ch*s)/2;pg.setMediaBox(x,y,W,H);pg.setCropBox(x,y,W,H);pg.setBleedBox(x,y,W,H);pg.setTrimBox(x,y,W,H);pg.setArtBox(x,y,W,H)}return d.save()};
+  const nUp=async(b,n)=>{const s=await load(b);const out=await PDFDocument.create();const A4=PageSizes.A4;const[W,H]=n===2?[A4[1],A4[0]]:A4;const cols=2,rows=n===2?1:2;const src=s.getPages();let sheet;
+    for(let i=0;i<src.length;i++){if(i%n===0)sheet=out.addPage([W,H]);const sp=src[i];if(!sp.node.Contents())continue;const g=geo(sp);const emb=await out.embedPage(sp,{left:g.x0,bottom:g.y0,right:g.x0+g.cw,top:g.y0+g.ch});
+      const k=i%n,c=k%cols,r=Math.floor(k/cols),sw=W/cols,sh=H/rows,sc=Math.min((sw-16)/g.w,(sh-16)/g.h);const tx=c*sw+(sw-g.w*sc)/2,ty=H-(r+1)*sh+(sh-g.h*sc)/2;
+      const[a,bb,cc,dd,e,f]=g.m;const det=a*dd-bb*cc;const inv=[dd/det,-bb/det,-cc/det,a/det,(cc*f-dd*e)/det,(bb*e-a*f)/det];
+      sheet.pushOperators(pushGraphicsState(),concatTransformationMatrix(sc,0,0,sc,tx,ty),concatTransformationMatrix(...inv));sheet.drawPage(emb,{x:g.x0,y:g.y0});sheet.pushOperators(popGraphicsState())}
+    return out.save()};
 
-  /* Add full-page clickable link annotation covering entire page */
-  const addFullPageLink=async(bytes,url,text,o={})=>{
-    const doc=await load(bytes);
-    const font=await doc.embedFont(StandardFonts.Helvetica);
-    const pages=doc.getPages();
-    const targets=resolveTargets(o.pageTarget||'all',pages.length);
-    for(const pi of targets){
-      if(pi<0||pi>=pages.length)continue;
-      const pg=pages[pi];
-      const{width:w,height:h}=pg.getSize();
-      const tw=font.widthOfTextAtSize(text,10);
-      /* Draw small label at bottom center */
-      pg.drawText(text,{x:(w-tw)/2,y:12,size:10,font,color:rgb(0,.3,.75),opacity:0.65});
-      pg.drawLine({start:{x:(w-tw)/2,y:10},end:{x:(w+tw)/2,y:10},thickness:0.5,color:rgb(0,.3,.75),opacity:0.4});
-      /* Full page clickable annotation */
-      const linkAnnot=doc.context.register(
-        doc.context.obj({
-          Type:'Annot',Subtype:'Link',
-          Rect:[0,0,w,h],Border:[0,0,0],
-          A:{Type:'Action',S:'URI',URI:PDFLib.PDFString.of(url)}
-        })
-      );
-      const ea=pg.node.lookup(PDFLib.PDFName.of('Annots'));
-      if(ea&&ea instanceof PDFLib.PDFArray)ea.push(linkAnnot);
-      else pg.node.set(PDFLib.PDFName.of('Annots'),doc.context.obj([linkAnnot]));
-    }
-    return doc.save();
-  };
+  const getMeta=async b=>{const d=await load(b);return{title:d.getTitle()||'',author:d.getAuthor()||'',subject:d.getSubject()||'',creator:d.getCreator()||'',keywords:d.getKeywords()||'',producer:d.getProducer()||'',pages:d.getPageCount()}};
+  const setMeta=async(b,m)=>{const d=await load(b);if(m.title!=null)d.setTitle(m.title);if(m.author!=null)d.setAuthor(m.author);if(m.subject!=null)d.setSubject(m.subject);if(m.creator!=null)d.setCreator(m.creator);if(m.keywords!=null)d.setKeywords(m.keywords?[m.keywords]:[]);return d.save()};
 
-  return{addText,addImage,addTextWatermark,addImageWatermark,deletePage,duplicatePage,rotatePage,addBlankPage,movePage,extractPages,mergePDFs,splitPDF,getMeta,setMeta,addHeaderFooter,addPageNumbers,drawShape,load,getPageSize,addLink,addFullPageLink};
+  const fill=(t,i,total)=>t.replaceAll('{page}',i).replaceAll('{total}',total).replaceAll('{date}',new Date().toLocaleDateString('en-IN'));
+  const addHeaderFooter=async(b,ht,ft,o={})=>{if(!ht&&!ft)throw new Error('Enter header or footer text');const d=await load(b);const w=await writer(d);const fs=num(o.fontSize,10),n=d.getPageCount();
+    for(const[i,pg]of d.getPages().entries())await onPage(pg,async g=>{for(const[t,y]of[[ht,g.h-20-fs],[ft,20]]){if(!t)continue;const s=fill(t,i+1,n),tw=w.width(s,fs);const x=o.align==='center'?(g.w-tw)/2:o.align==='right'?g.w-tw-40:40;await w.draw(pg,s,{x,y,size:fs,color:o.color||'#666666'})}});
+    return d.save()};
+  const addPageNumbers=async(b,pos='bottom-center',o={})=>{const d=await load(b);const w=await writer(d);const fs=num(o.fontSize,10),sn=num(o.startNum,1),n=d.getPageCount();
+    for(const[i,pg]of d.getPages().entries())await onPage(pg,async g=>{const t=fill(o.format||'{page}',i+sn,n+sn-1),tw=w.width(t,fs);const y=pos.includes('bottom')?20:g.h-20-fs;const x=pos.includes('left')?40:pos.includes('right')?g.w-tw-40:(g.w-tw)/2;await w.draw(pg,t,{x,y,size:fs,color:o.color||'#333333'})});
+    return d.save()};
+
+  /* Bake pen strokes. Shape coords: points, origin TOP-left of the page as displayed */
+  const bakeDrawings=async(b,map)=>{const d=await load(b);for(const[pn,list]of map){if(pn>d.getPageCount()||!list.length)continue;const pg=d.getPage(pn-1);
+    await onPage(pg,g=>{for(const s of list){const c=col(s.color),op=s.opacity??1,bw=s.width;
+      const path=p=>pg.drawSvgPath(p,{x:0,y:g.h,borderColor:c,borderWidth:bw,borderOpacity:op,borderLineCap:LineCapStyle.Round,...(s.type==='highlight'?{blendMode:BlendMode.Multiply}:{})});
+      const f=v=>v.toFixed(2);
+      if(s.type==='freehand'||s.type==='highlight'){const p=s.points;path(`M ${f(p[0].x)} ${f(p[0].y)} `+(p.length>1?p.slice(1):[{x:p[0].x+.1,y:p[0].y}]).map(q=>`L ${f(q.x)} ${f(q.y)}`).join(' '))}
+      else if(s.type==='line'||s.type==='arrow'){path(`M ${f(s.x1)} ${f(s.y1)} L ${f(s.x2)} ${f(s.y2)}`);if(s.type==='arrow'){const a=Math.atan2(s.y2-s.y1,s.x2-s.x1),L=8+bw*2;for(const k of[-1,1])path(`M ${f(s.x2)} ${f(s.y2)} L ${f(s.x2-L*Math.cos(a+k*Math.PI/6))} ${f(s.y2-L*Math.sin(a+k*Math.PI/6))}`)}}
+      else{const o={borderColor:c,borderWidth:bw,borderOpacity:op,color:s.filled?c:undefined,opacity:s.filled?op:0};
+        if(s.type==='rectangle')pg.drawRectangle({x:s.x,y:g.h-s.y-s.h,width:s.w,height:s.h,...o});else pg.drawEllipse({x:s.x+s.w/2,y:g.h-s.y-s.h/2,xScale:s.w/2,yScale:s.h/2,...o})}}})}
+    return d.save()};
+
+  /* boxes: [{page, x, y, w, h}] in top-left points */
+  const coverAreas=async(b,boxes,color='#ffffff',opacity=1,multiply=false)=>{const d=await load(b);for(const bx of boxes){if(bx.page>d.getPageCount())continue;const pg=d.getPage(bx.page-1);await onPage(pg,g=>pg.drawRectangle({x:bx.x,y:g.h-bx.y-bx.h,width:bx.w,height:bx.h,color:col(color),opacity,borderWidth:0,...(multiply?{blendMode:BlendMode.Multiply}:{})}))}return d.save()};
+
+  /* ── Links ── */
+  const normUrl=u=>{u=u.trim();if(/^(javascript|data|vbscript):/i.test(u))throw new Error('That link type is not allowed');return /^[a-z][a-z0-9+.-]*:/i.test(u)?u:(/^[^\s@]+@[^\s@]+$/.test(u)?'mailto:'+u:'https://'+u)};
+  const annotate=(doc,pg,rect,link)=>{const o={Type:'Annot',Subtype:'Link',Rect:rect,Border:[0,0,0]};
+    if(link.page){if(link.page<1||link.page>doc.getPageCount())throw new Error(`Target page must be 1-${doc.getPageCount()}`);o.Dest=[doc.getPage(link.page-1).ref,PDFName.of('Fit')]}
+    else o.A={Type:'Action',S:'URI',URI:PDFString.of(encodeURI(decodeURI(normUrl(link.url))))};
+    pg.node.addAnnot(doc.context.register(doc.context.obj(o)))};
+  /* pos: {relX, relY} fraction of page from top-left; link: {url} or {page} */
+  const addLink=async(bytes,pageNums,link,text,pos,o={})=>{const doc=await load(bytes);const w=await writer(doc);const fs=num(o.fontSize,12),color=o.color||'#0066cc';
+    for(const pi of pageNums){if(pi<0||pi>=doc.getPageCount())continue;const pg=doc.getPage(pi);await onPage(pg,async g=>{const x=pos.relX*g.w,y=(1-pos.relY)*g.h,tw=w.width(text,fs);await w.draw(pg,text,{x,y,size:fs,color});pg.drawLine({start:{x,y:y-2},end:{x:x+tw,y:y-2},thickness:.8,color:col(color),opacity:.6});annotate(doc,pg,g.rect(x,y-4,tw,fs+6),link)})}
+    return doc.save()};
+  const addAreaLink=async(bytes,box,link)=>{const doc=await load(bytes);const pg=doc.getPage(box.page-1);const g=geo(pg);annotate(doc,pg,g.rect(box.x,g.h-box.y-box.h,box.w,box.h),link);return doc.save()};
+  const addFullPageLink=async(bytes,url,text,o={})=>{const doc=await load(bytes);const w=await writer(doc);const pages=doc.getPages();
+    for(const pi of resolveTargets(o.pageTarget,pages.length,o.current)){const pg=pages[pi];await onPage(pg,async g=>{const tw=w.width(text,10);await w.draw(pg,text,{x:(g.w-tw)/2,y:12,size:10,color:'#004dbf',opacity:.75});pg.drawLine({start:{x:(g.w-tw)/2,y:10},end:{x:(g.w+tw)/2,y:10},thickness:.5,color:rgb(0,.3,.75),opacity:.5});annotate(doc,pg,g.rect(0,0,g.w,g.h),{url})})}
+    return doc.save()};
+  const removeLinks=async b=>{const d=await load(b);for(const pg of d.getPages()){const a=pg.node.Annots();if(!a)continue;for(let i=a.size()-1;i>=0;i--){const x=a.lookup(i);if(x?.get(PDFName.of('Subtype'))===PDFName.of('Link'))a.remove(i)}}return d.save()};
+
+  /* ── Stamps ── */
+  const addStamp=async(bytes,pageNum,text,pos,o={})=>{const doc=await load(bytes);const pg=doc.getPage(pageNum-1);const w=await writer(doc,'HelveticaBold');const fs=num(o.fontSize,28),color=o.color||'#c62828';
+    await onPage(pg,async g=>{const tw=w.width(text,fs),bw=tw+fs,bh=fs*1.7,cx=pos.relX*g.w,cy=(1-pos.relY)*g.h,angle=-num(o.rotation,0);const p=originFor(cx,cy,bw,bh,angle);pg.drawRectangle({x:p.x,y:p.y,width:bw,height:bh,borderColor:col(color),borderWidth:Math.max(1.5,fs/12),opacity:0,borderOpacity:.85,rotate:degrees(angle)});const t=originFor(cx,cy,tw,fs,angle,fs*0.14);await w.draw(pg,text,{...t,size:fs,color,opacity:.85,angle})});
+    return doc.save()};
+
+  /* ── Forms ── */
+  const readForm=async b=>{const d=await load(b);return d.getForm().getFields().map(f=>{const n=f.getName();if(f instanceof PDFLib.PDFTextField)return{name:n,type:'text',value:f.getText()||'',multi:f.isMultiline()};if(f instanceof PDFLib.PDFCheckBox)return{name:n,type:'check',value:f.isChecked()};if(f instanceof PDFLib.PDFDropdown||f instanceof PDFLib.PDFOptionList)return{name:n,type:'select',options:f.getOptions(),value:f.getSelected()[0]||''};if(f instanceof PDFLib.PDFRadioGroup)return{name:n,type:'select',options:f.getOptions(),value:f.getSelected()||''};return null}).filter(Boolean)};
+  const fillForm=async(b,values,flatten)=>{const d=await load(b);const form=d.getForm();for(const v of values){const f=form.getField(v.name);if(f.isReadOnly())continue;if(v.type==='text')f.setText(v.value||undefined);else if(v.type==='check')v.value?f.check():f.uncheck();else if(v.value)f.select(v.value);else f.clear()}
+    try{if(flatten)form.flatten();return await d.save()}catch(e){if(/WinAnsi|encode/i.test(e.message))throw new Error('Form fields accept English characters only. Use the Text tool for Hindi or ₹.');throw e}};
+
+  return{load,parseRange,resolveTargets,geo,addText,addImage,addTextWatermark,addImageWatermark,arrange,deletePages,duplicatePage,rotatePages,addBlankPage,movePage,reversePages,extractPages,mergePDFs,splitPDF,cropPages,resizePages,nUp,getMeta,setMeta,addHeaderFooter,addPageNumbers,bakeDrawings,coverAreas,addLink,addAreaLink,addFullPageLink,removeLinks,addStamp,readForm,fillForm};
+})();
+
+/* ── RasterEngine: everything that needs pages as pictures ── */
+const RasterEngine=(()=>{
+  const pageCanvas=async(pdf,n,dpi,gray)=>{const pg=await pdf.getPage(n);const base=pg.getViewport({scale:1});const s=Math.min(dpi/72,Math.sqrt(16e6/(base.width*base.height)));const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp,intent:'print'}).promise;
+    if(gray){const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const v=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
+    return{c,w:base.width,h:base.height,scale:c.width/base.width}};
+  const toBytes=async(c,type,q)=>new Uint8Array(await(await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('Page too large to export')),type,q))).arrayBuffer());
+  /* Rebuild a PDF out of page images. boxes = black areas burnt into the pixels */
+  const rebuild=async(pdf,{dpi=150,quality=.8,gray=false,boxes=[],progress}={})=>{const out=await PDFLib.PDFDocument.create();for(let i=1;i<=pdf.numPages;i++){progress?.(i,pdf.numPages);const r=await pageCanvas(pdf,i,dpi,gray);const x=r.c.getContext('2d');x.fillStyle='#000';boxes.filter(b=>b.page===i).forEach(b=>x.fillRect(b.x*r.scale,b.y*r.scale,b.w*r.scale,b.h*r.scale));const img=await out.embedJpg(await toBytes(r.c,'image/jpeg',quality));out.addPage([r.w,r.h]).drawImage(img,{x:0,y:0,width:r.w,height:r.h});r.c.width=r.c.height=0}return out.save()};
+  const pageText=async(pdf,n)=>{const t=await(await pdf.getPage(n)).getTextContent();return t.items.map(i=>i.str+(i.hasEOL?'\n':'')).join('')};
+  return{pageCanvas,toBytes,rebuild,pageText};
 })();
 
 /* ── ExportEngine ── */
 const ExportEngine=(()=>{
   const used=new Set();
-  const uniqueName=n=>{let base=sanitizeFn(n.replace(/\.pdf$/i,''));let c=base+'.pdf';let i=1;while(used.has(c.toLowerCase())){c=`${base}-${i}.pdf`;i++}used.add(c.toLowerCase());return c};
-  const validate=b=>{if(!b||b.length<50)return false;return String.fromCharCode(...b.slice(0,5))==='%PDF-'};
-  const download=async(bytes,fn)=>{if(!validate(bytes))throw new Error('Invalid PDF');const blob=new Blob([bytes],{type:'application/pdf'});const url=URL.createObjectURL(blob);const a=el('a',{href:url,download:fn});document.body.appendChild(a);a.click();await sleep(200);document.body.removeChild(a);URL.revokeObjectURL(url)};
-  const saveDoc=async(doc,retries=3)=>{const fn=uniqueName(doc.name);for(let i=1;i<=retries;i++){try{await download(doc.pdfBytes,fn);UIEngine.toast('success',`Saved: ${fn}`);return true}catch(e){if(i===retries){UIEngine.toast('error',`Failed: ${doc.name}`);return false}await sleep(500*i)}}};
-  const saveAll=async()=>{const docs=StorageEngine.all();if(!docs.length){UIEngine.toast('info','No documents');return}used.clear();let ok=0;for(const d of docs){if(await saveDoc(d))ok++;await sleep(300)}UIEngine.toast(ok===docs.length?'success':'warning',`Saved ${ok}/${docs.length}`)};
+  const uniqueName=n=>{const base=sanitizeFn(n.replace(/\.pdf$/i,''));let c=base+'.pdf',i=1;while(used.has(c.toLowerCase()))c=`${base}-${i++}.pdf`;used.add(c.toLowerCase());return c};
+  const validate=b=>!!b&&b.length>=50&&String.fromCharCode(...b.slice(0,1024)).includes('%PDF-');
+  const saveBlob=(blob,fn)=>{const url=URL.createObjectURL(blob);const a=el('a',{href:url,download:fn});document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)};
+  const download=async(bytes,fn)=>{if(!validate(bytes))throw new Error('Invalid PDF');saveBlob(new Blob([bytes],{type:'application/pdf'}),fn)};
+  /* flat zip: files at the root, no folders */
+  const zip=async(files,name)=>{if(!window.JSZip)throw new Error('ZIP library did not load — check your internet');const z=new JSZip();files.forEach(f=>z.file(f.name,f.data));saveBlob(await z.generateAsync({type:'blob'}),name)};
+  const saveDoc=async doc=>{try{await App.flushDrawings(doc);const fn=uniqueName(doc.name);await download(doc.pdfBytes,fn);doc.modified=false;UIEngine.toast('success',`Saved: ${fn}`);return true}catch(e){UIEngine.toast('error',`Failed: ${doc.name} — ${e.message}`);return false}};
+  const saveAll=async()=>{const docs=StorageEngine.all();if(!docs.length){UIEngine.toast('info','No documents');return}used.clear();let ok=0;for(const d of docs){if(await saveDoc(d))ok++;await sleep(350)}UIEngine.toast(ok===docs.length?'success':'warning',`Saved ${ok}/${docs.length}`)};
+  const zipAll=async()=>{const docs=StorageEngine.all();if(!docs.length){UIEngine.toast('info','No documents');return}used.clear();const files=[];for(const d of docs){await App.flushDrawings(d);files.push({name:uniqueName(d.name),data:d.pdfBytes})}await zip(files,'pdfs.zip');docs.forEach(d=>d.modified=false);UIEngine.toast('success',`${files.length} PDFs zipped`)};
   const clearCache=()=>used.clear();
-  return{saveDoc,saveAll,download,validate,clearCache,uniqueName};
+  return{saveDoc,saveAll,zipAll,zip,saveBlob,download,validate,clearCache,uniqueName};
 })();
 
 /* ── WatermarkEngine (preview) ── */
 const WatermarkEngine=(()=>{
-  const drawTextPreview=(canvas,text,o)=>{const ctx=canvas.getContext('2d');const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e5e5e5';for(let y=25;y<h-15;y+=12)ctx.fillRect(15,y,w-30,5);
-  const fs=(o.fontSize||48)*(w/612);ctx.save();ctx.globalAlpha=(o.opacity??30)/100;ctx.fillStyle=o.color||'#cc0000';ctx.font=`${o.fontWeight||'normal'} ${fs}px sans-serif`;const tw=ctx.measureText(text).width;
-  if(o.tile){const gx=tw+40,gy=fs+40;for(let y=-h;y<h*2;y+=gy)for(let x=-w;x<w*2;x+=gx){ctx.save();ctx.translate(x,y);ctx.rotate(((o.rotation??315)*Math.PI)/180);ctx.fillText(text,0,0);ctx.restore()}}
-  else{const pMap={'top-left':{x:10,y:fs+10},'top-center':{x:(w-tw)/2,y:fs+10},'top-right':{x:w-tw-10,y:fs+10},'center-left':{x:10,y:h/2},'center':{x:(w-tw)/2,y:h/2},'center-right':{x:w-tw-10,y:h/2},'bottom-left':{x:10,y:h-10},'bottom-center':{x:(w-tw)/2,y:h-10},'bottom-right':{x:w-tw-10,y:h-10}};const p=pMap[o.position||'center']||pMap.center;const x=o.dragX!=null?o.dragX*(w/612):p.x;const y=o.dragY!=null?o.dragY*(h/792):p.y;ctx.translate(x+tw/2,y);ctx.rotate(((o.rotation??315)*Math.PI)/180);ctx.fillText(text,-tw/2,0)}
-  ctx.restore()};
-  const drawImagePreview=(canvas,img,o)=>{const ctx=canvas.getContext('2d');const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e5e5e5';for(let y=25;y<h-15;y+=12)ctx.fillRect(15,y,w-30,5);
-  const sc=o.scale||0.3;const iw=img.width*sc*(w/612),ih=img.height*sc*(w/612);const pMap={'top-left':{x:10,y:10},'top-center':{x:(w-iw)/2,y:10},'top-right':{x:w-iw-10,y:10},'center-left':{x:10,y:(h-ih)/2},'center':{x:(w-iw)/2,y:(h-ih)/2},'center-right':{x:w-iw-10,y:(h-ih)/2},'bottom-left':{x:10,y:h-ih-10},'bottom-center':{x:(w-iw)/2,y:h-ih-10},'bottom-right':{x:w-iw-10,y:h-ih-10}};const p=pMap[o.position||'center']||pMap.center;
-  const x=o.dragX!=null?o.dragX*(w/612):p.x;const y=o.dragY!=null?o.dragY*(h/792):p.y;ctx.save();ctx.globalAlpha=(o.opacity??30)/100;ctx.translate(x+iw/2,y+ih/2);ctx.rotate(((o.rotation??0)*Math.PI)/180);ctx.drawImage(img,-iw/2,-ih/2,iw,ih);ctx.restore()};
-  return{drawTextPreview,drawImagePreview};
+  const draw=(canvas,page,o)=>{const k=canvas.width/page.w;canvas.height=Math.round(page.h*k);const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e5e5e5';for(let y=25;y<h-15;y+=12)ctx.fillRect(15,y,w-30,5);
+    const isImg=!o.text;if(isImg&&!o.img)return;let bw,bh;
+    if(isImg){bw=page.w*o.widthPct;bh=bw*o.img.height/o.img.width}else{ctx.font=`${/Bold/.test(o.fontFamily)?'bold ':''}${o.fontSize}px ${/Courier/.test(o.fontFamily)?'monospace':/Times/.test(o.fontFamily)?'serif':'sans-serif'}`;bw=ctx.measureText(o.text).width;bh=o.fontSize}
+    const a=o.rotation*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),ew=bw*c+bh*s,eh=bw*s+bh*c;
+    const one=(x,y)=>{ctx.save();ctx.scale(k,k);ctx.translate(x,y);ctx.rotate(a);ctx.globalAlpha=o.opacity/100;if(isImg)ctx.drawImage(o.img,-bw/2,-bh/2,bw,bh);else{ctx.fillStyle=o.color;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText(o.text,0,bh*.36)}ctx.restore()};
+    if(o.tile){const gap=isImg?40:50,sx=ew+gap,sy=eh+gap;for(let y=page.h-sy/2;y>-sy/2;y-=sy)for(let x=sx/2;x<page.w+sx/2;x+=sx)one(x,y)}
+    else{const p=o.position,m=24;one(p.endsWith('left')?m+ew/2:p.endsWith('right')?page.w-m-ew/2:page.w/2,p.startsWith('top')?m+eh/2:p.startsWith('bottom')?page.h-m-eh/2:page.h/2)}};
+  return{draw};
 })();
 
 /* ──────────────────────────────────────────────────
@@ -545,9 +634,7 @@ const WatermarkEngine=(()=>{
 const App=(()=>{
   let currentTool='viewer';
   let drawingMode=null;
-  let drawingState={};
-  let placementMode=null;
-  let placementData={};
+  let placement=null,area=null,dragCleanup=null;
   let _observer=null;
   let batchMode=false; // When true, apply operations to ALL open files
 
@@ -562,22 +649,30 @@ const App=(()=>{
   };
 
   /* Apply a mutation to current doc OR all docs if batch mode is on */
-  const batchApply=async(mutator,label)=>{
-    const docs=batchMode?StorageEngine.all():[StorageEngine.active()].filter(Boolean);
-    if(!docs.length){UIEngine.toast('warning','No documents open');return}
-    let ok=0;
-    for(const doc of docs){
-      try{
-        StorageEngine.pushHist(doc,label);
-        const nb=await mutator(doc.pdfBytes);
-        doc.pdfBytes=new Uint8Array(nb);
-        await reloadPdf(doc);
-        ok++;
-      }catch(e){UIEngine.toast('error',`${doc.name}: ${e.message}`)}
-    }
-    await renderActiveDoc();
-    if(batchMode&&docs.length>1)UIEngine.toast('success',`${label} applied to ${ok}/${docs.length} files`);
-    else UIEngine.toast('success',label+' applied');
+  let busy=false;
+  const loading=(on,text='Working…',frac)=>{let o=$('#busy');if(!on){o?.remove();return}if(!o){o=el('div',{className:'loading-overlay',id:'busy',style:{position:'fixed',zIndex:'550'}},[el('div',{className:'progress-bar'},[el('div',{className:'progress-fill'})]),el('div',{className:'loading-text'})]);document.body.appendChild(o)}o.querySelector('.loading-text').textContent=text;o.querySelector('.progress-fill').style.width=Math.round((frac??.6)*100)+'%'};
+  const task=async(text,fn)=>{if(busy){UIEngine.toast('info','Please wait…');return false}busy=true;loading(true,text);await sleep(30);try{await fn();return true}catch(e){console.error(e);UIEngine.toast('error',e.message||String(e));return false}finally{busy=false;loading(false)}};
+  const needDoc=()=>{const d=StorageEngine.active();if(!d)UIEngine.toast('warning','Open a PDF first');return d};
+
+  /* history[historyIdx] is always the current state */
+  const commit=async(doc,bytes,label)=>{const nb=new Uint8Array(bytes);const pdf=await openPdfjs(nb);doc.pdfDoc?.destroy();doc.pdfDoc=pdf;doc.pageCount=pdf.numPages;doc.pdfBytes=nb;StorageEngine.pushHist(doc,label)};
+  const flushDrawings=async doc=>{if(!doc||![...doc.drawings.values()].some(a=>a.length))return;const nb=await PDFEngine.bakeDrawings(doc.pdfBytes,doc.drawings);doc.drawings=new Map();await commit(doc,nb,'Drawings');if(doc.id===StorageEngine.activeID())await renderActiveDoc()};
+
+  const batchApply=async(mutator,label,{single=false}={})=>{
+    const docs=batchMode&&!single?StorageEngine.all():[StorageEngine.active()].filter(Boolean);
+    if(!docs.length){UIEngine.toast('warning','Open a PDF first');return false}
+    let ok=0;const current=getCurrentPageNum();
+    await task(label+'…',async()=>{
+      for(const[i,doc]of docs.entries()){
+        loading(true,`${label}… ${docs.length>1?`(${i+1}/${docs.length})`:''}`,(i+.5)/docs.length);
+        try{await flushDrawings(doc);await commit(doc,await mutator(doc.pdfBytes,doc,current),label);ok++}
+        catch(e){console.error(e);UIEngine.toast('error',`${doc.name}: ${e.message}`,5000)}
+      }
+      await renderActiveDoc();
+    });
+    if(ok&&isMobile())$('#toolPanel').classList.remove('open');
+    if(ok)UIEngine.toast('success',docs.length>1?`${label} applied to ${ok}/${docs.length} files`:label+' applied');
+    refreshPanel();updateStatus();return ok===docs.length;
   };
 
   /* ── Build sidebar & mobile nav ── */
@@ -585,509 +680,488 @@ const App=(()=>{
     const sn=$('#sidebarNav');sn.innerHTML='';
     const mn=$('#mobileNavInner');mn.innerHTML='';
     NAV_ITEMS.forEach(ni=>{
-      const div=el('div',{className:`nav-item${ni.id==='viewer'?' active':''}`,'data-tool':ni.id},[]);
+      const div=el('div',{className:`nav-item${ni.id==='viewer'?' active':''}`,'data-tool':ni.id,title:ni.label});
       div.innerHTML=`<svg viewBox="0 0 24 24">${ni.icon}</svg><span class="sidebar-label">${ni.label}</span>`;
       sn.appendChild(div);
-      const mb=el('button',{className:`mnav-btn${ni.id==='viewer'?' active':''}`,textContent:ni.label,'data-tool':ni.id});
+      const mb=el('button',{className:`mnav-btn${ni.id==='viewer'?' active':''}`,'data-tool':ni.id});
       mb.innerHTML=`<svg viewBox="0 0 24 24">${ni.icon}</svg>${ni.label}`;
       mn.appendChild(mb);
     });
   };
 
   /* ── File ops ── */
-  const openFiles=async files=>{
-    for(const f of files){
-      if(!f.name.endsWith('.pdf')&&f.type!=='application/pdf'){UIEngine.toast('error',`${f.name} is not a PDF`);continue}
-      try{const ab=await f.arrayBuffer();const doc=StorageEngine.add(f.name,ab);StorageEngine.pushHist(doc,'Open');const pdf=await pdfjsLib.getDocument({data:ab.slice(0)}).promise;doc.pdfDoc=pdf;doc.pageCount=pdf.numPages;StorageEngine.setActive(doc.id);UIEngine.toast('success',`${f.name} (${pdf.numPages}p)`)}catch(e){UIEngine.toast('error',`Failed: ${f.name}`)}
+  const openPdfjs=(bytes,password)=>{const t=pdfjsLib.getDocument({data:bytes.slice(0),password,isEvalSupported:false,cMapUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/',cMapPacked:true,standardFontDataUrl:'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/'});return t.promise};
+  const addDoc=async(name,bytes)=>{const pdf=await openPdfjs(bytes);const doc=StorageEngine.add(name,bytes);doc.pdfDoc=pdf;doc.pageCount=pdf.numPages;StorageEngine.pushHist(doc,'Open');if(isMobile()){const v=(await pdf.getPage(1)).getViewport({scale:1});doc.zoom=clamp((innerWidth-16)/v.width,.25,1)}doc.modified=false;StorageEngine.setActive(doc.id);return doc};
+  const readPdf=async f=>{
+    let bytes=new Uint8Array(await f.arrayBuffer()),pdf,password;
+    for(;;){try{pdf=await openPdfjs(bytes,password);break}catch(e){if(e?.name!=='PasswordException')throw new Error('damaged or not a PDF');password=prompt(`${f.name} is password protected. Enter its password:`);if(password==null)throw new Error('password needed')}}
+    try{await PDFEngine.load(bytes)}catch(e){
+      if(!/encrypt/i.test(e.message))console.warn(e);
+      if(!confirm(`${f.name} is locked/encrypted (or has an unusual structure), so it can't be edited directly.\n\nMake an editable copy? Pages become images (text will not be selectable).`)){pdf.destroy();throw new Error('not opened')}
+      loading(true,'Making editable copy…');bytes=await RasterEngine.rebuild(pdf,{dpi:150,quality:.9,progress:(i,n)=>loading(true,`Page ${i}/${n}`,i/n)});loading(false);
     }
-    refreshTabs();await renderActiveDoc();updateWelcome();updateStatus()};
-
-  const reloadPdf=async doc=>{try{if(doc.pdfDoc)doc.pdfDoc.destroy();const pdf=await pdfjsLib.getDocument({data:doc.pdfBytes.slice(0)}).promise;doc.pdfDoc=pdf;doc.pageCount=pdf.numPages}catch(e){UIEngine.toast('error','PDF reload failed')}};
+    pdf.destroy();return bytes;
+  };
+  const openFiles=async files=>{
+    cancelModes();
+    for(const f of files){
+      if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){UIEngine.toast('error',`${f.name} is not a PDF`);continue}
+      try{loading(true,`Opening ${f.name}…`);const doc=await addDoc(f.name,await readPdf(f));UIEngine.toast('success',`${f.name} (${doc.pageCount}p)`)}catch(e){UIEngine.toast('error',`${f.name}: ${e.message}`,5000)}finally{loading(false)}
+    }
+    await showActive()};
+  const showActive=async()=>{refreshTabs();$('#viewerArea').scrollTop=0;await renderActiveDoc();updateWelcome();updateStatus();refreshPanel()};
 
   /* ── Tabs ── */
-  const refreshTabs=()=>{const bar=$('#tabBar');bar.innerHTML='';StorageEngine.all().forEach(d=>{const t=el('div',{className:`tab${d.id===StorageEngine.activeID()?' active':''}`,onClick:()=>switchDoc(d.id)},[el('span',{className:'tab-name',textContent:d.name}),el('span',{className:'tc',textContent:'×',onClick:e=>{e.stopPropagation();closeDoc(d.id)}})]);bar.appendChild(t)})};
-  const switchDoc=async id=>{const a=StorageEngine.active();if(a)a.scrollTop=$('#viewerArea').scrollTop;StorageEngine.setActive(id);refreshTabs();await renderActiveDoc();updateStatus();const d=StorageEngine.active();if(d)setTimeout(()=>$('#viewerArea').scrollTop=d.scrollTop||0,50)};
-  const closeDoc=async id=>{StorageEngine.remove(id);const docs=StorageEngine.all();if(docs.length)await switchDoc(docs[docs.length-1].id);else{refreshTabs();renderActiveDoc()}updateWelcome();updateStatus()};
+  const refreshTabs=()=>{const bar=$('#tabBar');bar.innerHTML='';StorageEngine.all().forEach(d=>{const t=el('div',{className:`tab${d.id===StorageEngine.activeID()?' active':''}`,title:d.name,onClick:()=>switchDoc(d.id)},[el('span',{className:'tab-name',textContent:d.name}),el('span',{className:'tc',textContent:'×',onClick:e=>{e.stopPropagation();closeDoc(d.id)}})]);bar.appendChild(t)})};
+  const switchDoc=async id=>{if(id===StorageEngine.activeID())return;cancelModes();const a=StorageEngine.active();if(a)a.scrollTop=$('#viewerArea').scrollTop;StorageEngine.setActive(id);refreshTabs();await renderActiveDoc();const d=StorageEngine.active();if(d)$('#viewerArea').scrollTop=d.scrollTop||0;updateStatus();refreshPanel()};
+  const closeDoc=async id=>{const d=StorageEngine.get(id);if(!d)return;if((d.modified||d.drawings.size)&&!confirm(`${d.name} has unsaved changes. Close anyway?`))return;cancelModes();const wasActive=id===StorageEngine.activeID(),prev=StorageEngine.activeID();d.pdfDoc?.destroy();StorageEngine.remove(id);const docs=StorageEngine.all();StorageEngine.setActive(wasActive?docs[docs.length-1]?.id??null:prev);await showActive()};
 
   /* ── Rendering ── */
+  let renderSeq=0;
   const renderActiveDoc=async()=>{
-    const vw=$('#viewerArea');$$('.page-wrapper',vw).forEach(w=>w.remove());
-    const doc=StorageEngine.active();if(!doc||!doc.pdfDoc)return;
-    const zoom=doc.zoom||1,rot=doc.rotation||0;
+    const seq=++renderSeq,vw=$('#viewerArea'),keep=vw.scrollTop;
+    const doc=StorageEngine.active();
+    _observer?.disconnect();
+    if(!doc){$$('.page-wrapper').forEach(w=>w.remove());renderThumbs(null);$('#zoomDisplay').textContent='100%';return}
+    const zoom=doc.zoom||1,frag=document.createDocumentFragment();
     for(let i=1;i<=doc.pageCount;i++){
-      const wr=el('div',{className:'page-wrapper','data-page':i});
-      const ph=el('div',{style:{width:Math.round(595*zoom)+'px',height:Math.round(842*zoom)+'px',background:'var(--bg-tertiary)'}});
-      wr.appendChild(ph);
+      const vp=(await doc.pdfDoc.getPage(i)).getViewport({scale:1});if(seq!==renderSeq)return;
+      const wr=el('div',{className:'page-wrapper','data-page':i,'data-w':vp.width,'data-h':vp.height,style:{width:vp.width*zoom+'px',height:vp.height*zoom+'px'}});
       wr.appendChild(el('div',{className:'page-label',textContent:`Page ${i} / ${doc.pageCount}`}));
-      wr.appendChild(el('div',{className:'annotation-layer'}));
-      vw.appendChild(wr);
+      frag.appendChild(wr);
     }
-    setupLazy(doc,zoom,rot);renderThumbs(doc);
-    // Restore drawing mode if active
-    if(drawingMode)setTimeout(()=>setupDrawing(),100);
+    cancelDrag();$$('.page-wrapper').forEach(w=>w.remove());vw.appendChild(frag);vw.scrollTop=keep;
+    $('#zoomDisplay').textContent=Math.round(zoom*100)+'%';
+    setupLazy(doc,zoom,seq);renderThumbs(doc);setupDrawing();restoreModes();
   };
 
-  const setupLazy=(doc,zoom,rot)=>{
-    const vw=$('#viewerArea');const wrs=$$('.page-wrapper',vw);
-    if(_observer)_observer.disconnect();
+  const setupLazy=(doc,zoom,seq)=>{
     _observer=new IntersectionObserver(entries=>{
       entries.forEach(async en=>{
-        const pn=parseInt(en.target.dataset.page);
-        if(en.isIntersecting&&!en.target.dataset.rendered){
-          en.target.dataset.rendered='1';
-          try{const c=await RenderEngine.enqueue({pdfDoc:doc.pdfDoc,pageNum:pn,scale:zoom,rotation:rot});
-          if(c){const wr=en.target;const old=wr.firstChild;wr.insertBefore(c,old);if(old&&old!==c&&!old.classList?.contains('page-label')&&!old.classList?.contains('annotation-layer'))old.remove()}}catch(e){}
+        const wr=en.target,pn=+wr.dataset.page;
+        if(en.isIntersecting&&!wr.dataset.rendered){
+          wr.dataset.rendered='1';
+          const dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(16e6/(wr.dataset.w*wr.dataset.h))/zoom);
+          const c=await RenderEngine.enqueue({pdfDoc:doc.pdfDoc,pageNum:pn,scale:zoom*dpr,stale:()=>seq!==renderSeq});
+          if(c&&seq===renderSeq){c.className='pdf-canvas';c.style.width=c.style.height='100%';wr.prepend(c)}else if(seq===renderSeq)delete wr.dataset.rendered;
           updateStatus();
         }
       });
-    },{root:vw,rootMargin:'300px 0px'});
-    wrs.forEach(w=>_observer.observe(w));
+    },{root:$('#viewerArea'),rootMargin:'300px 0px'});
+    $$('.page-wrapper').forEach(w=>_observer.observe(w));
   };
 
   /* ── Thumbnails ── */
-  const renderThumbs=async doc=>{const list=$('#thumbList');list.innerHTML='';if(!doc||!doc.pdfDoc){$('#thumbCount').textContent='';return}$('#thumbCount').textContent=doc.pageCount;
-  for(let i=1;i<=doc.pageCount;i++){const it=el('div',{className:`thumb-item${i===1?' active':''}`,onClick:()=>{$$('.thumb-item').forEach(t=>t.classList.remove('active'));it.classList.add('active');scrollToPage(i)}});it.appendChild(el('div',{className:'thumb-num',textContent:i}));it.addEventListener('contextmenu',e=>{e.preventDefault();UIEngine.ctxMenu(e.clientX,e.clientY,[{label:'Rotate 90° CW',action:()=>pgAction('rotate',i-1,90)},{label:'Duplicate',action:()=>pgAction('duplicate',i-1)},{label:'Delete',action:()=>pgAction('delete',i-1)},{sep:true},{label:'Extract',action:()=>pgAction('extract',i-1)}])});list.appendChild(it);
-  const c=await RenderEngine.renderThumb(doc.pdfDoc,i);if(c)it.insertBefore(c,it.firstChild)}};
+  let thumbSeq=0;
+  const renderThumbs=async doc=>{const seq=++thumbSeq,list=$('#thumbList');list.innerHTML='';$('#thumbCount').textContent=doc?doc.pageCount:'';if(!doc||!$('#thumbPanel').classList.contains('open'))return;const cur=getCurrentPageNum();
+    const items=[];for(let i=1;i<=doc.pageCount;i++){const it=el('div',{className:`thumb-item${i===cur?' active':''}`,style:{minHeight:'60px',flexShrink:'0'},onClick:()=>scrollToPage(i)},[el('div',{className:'thumb-num',textContent:i})]);
+      const menu=(x,y)=>UIEngine.ctxMenu(x,y,[{label:'Rotate 90° CW',action:()=>pgAction('rotate',i-1,90)},{label:'Duplicate',action:()=>pgAction('duplicate',i-1)},{label:'Move up',action:()=>pgAction('move',i-1,i-2)},{label:'Move down',action:()=>pgAction('move',i-1,i)},{label:'Delete',action:()=>pgAction('delete',i-1)},{sep:true},{label:'Extract',action:()=>pgAction('extract',i-1)}]);
+      it.addEventListener('contextmenu',e=>{e.preventDefault();menu(e.clientX,e.clientY)});list.appendChild(it);items.push(it)}
+    for(let i=0;i<items.length;i++){const c=await RenderEngine.renderThumb(doc.pdfDoc,i+1);if(seq!==thumbSeq)return;if(c){items[i].style.minHeight='';items[i].prepend(c)}}};
 
-  const scrollToPage=pn=>{const w=$(`[data-page="${pn}"]`);if(w)w.scrollIntoView({behavior:'smooth',block:'start'})};
-  const getCurrentPageNum=()=>{const vw=$('#viewerArea');const ws=$$('.page-wrapper',vw);const mid=vw.scrollTop+vw.clientHeight/2;for(let i=0;i<ws.length;i++)if(ws[i].offsetTop+ws[i].offsetHeight>mid)return i+1;return 1};
+  const scrollToPage=pn=>{$(`.page-wrapper[data-page="${pn}"]`)?.scrollIntoView({behavior:'smooth',block:'start'})};
+  const getCurrentPageNum=()=>{const vw=$('#viewerArea');const ws=$$('.page-wrapper');const mid=vw.scrollTop+vw.clientHeight/2;for(let i=0;i<ws.length;i++)if(ws[i].offsetTop+ws[i].offsetHeight+10>mid)return i+1;return ws.length||1};
+  const currentWrapper=()=>$(`.page-wrapper[data-page="${getCurrentPageNum()}"]`);
 
   /* ── Zoom ── */
-  const setZoom=async z=>{const d=StorageEngine.active();if(!d)return;d.zoom=clamp(z,0.25,5);$('#zoomDisplay').textContent=Math.round(d.zoom*100)+'%';$$('.page-wrapper').forEach(w=>{delete w.dataset.rendered});await renderActiveDoc()};
+  const setZoom=async z=>{const d=StorageEngine.active();if(!d)return;const vw=$('#viewerArea'),old=d.zoom;d.zoom=clamp(z,0.25,4);vw.scrollTop*=d.zoom/old;await renderActiveDoc();updateStatus()};
   const zoomIn=()=>{const d=StorageEngine.active();if(d)setZoom(d.zoom+0.15)};
   const zoomOut=()=>{const d=StorageEngine.active();if(d)setZoom(d.zoom-0.15)};
-  const fitWidth=()=>{const d=StorageEngine.active();if(d)setZoom(($('#viewerArea').clientWidth-40)/595)};
+  const fitWidth=()=>{const d=StorageEngine.active(),w=currentWrapper();if(d&&w)setZoom(($('#viewerArea').clientWidth-(isMobile()?16:40))/w.dataset.w)};
 
   /* ── Page actions ── */
   const pgAction=async(action,idx,extra)=>{
-    const doc=StorageEngine.active();if(!doc)return;
-    try{StorageEngine.pushHist(doc,action);let nb;
-    switch(action){
-      case'delete':if(doc.pageCount<=1){UIEngine.toast('warning','Cannot delete only page');return}nb=await PDFEngine.deletePage(doc.pdfBytes,idx);break;
-      case'duplicate':nb=await PDFEngine.duplicatePage(doc.pdfBytes,idx);break;
-      case'rotate':nb=await PDFEngine.rotatePage(doc.pdfBytes,idx,extra||90);break;
-      case'addBlank':nb=await PDFEngine.addBlankPage(doc.pdfBytes,idx);break;
-      case'extract':{const ex=await PDFEngine.extractPages(doc.pdfBytes,[idx]);ExportEngine.clearCache();await ExportEngine.download(ex,`page_${idx+1}.pdf`);UIEngine.toast('success','Extracted');return}
-      case'move':nb=await PDFEngine.movePage(doc.pdfBytes,idx,extra);break;
-    }
-    if(nb){doc.pdfBytes=new Uint8Array(nb);await reloadPdf(doc);await renderActiveDoc();UIEngine.toast('success',action+' done')}updateStatus()}catch(e){UIEngine.toast('error',e.message)}};
+    const doc=needDoc();if(!doc)return;
+    if(action==='extract'){await task('Extracting…',async()=>{await flushDrawings(doc);await ExportEngine.download(await PDFEngine.extractPages(doc.pdfBytes,[idx]),`${doc.name.replace(/\.pdf$/i,'')}_page_${idx+1}.pdf`);UIEngine.toast('success','Extracted')});return}
+    if(action==='delete'&&doc.pageCount<=1){UIEngine.toast('warning','Cannot delete the only page');return}
+    if(action==='move'&&!(idx>=0&&idx<doc.pageCount&&extra>=0&&extra<doc.pageCount)){UIEngine.toast('warning',`Page numbers must be 1-${doc.pageCount}`);return}
+    const map={delete:['Delete page',b=>PDFEngine.deletePages(b,[idx])],duplicate:['Duplicate page',b=>PDFEngine.duplicatePage(b,idx)],rotate:['Rotate page',b=>PDFEngine.rotatePages(b,[idx],extra||90)],addBlank:['Add blank page',b=>PDFEngine.addBlankPage(b,idx)],move:['Move page',b=>PDFEngine.movePage(b,idx,extra)]};
+    const[label,fn]=map[action];await batchApply(fn,label,{single:true});
+  };
 
   /* ── Apply mutations — routes through batch if enabled ── */
-  const applyToPdf=async(mutator,label)=>batchApply(mutator,label);
+  const applyToPdf=(mutator,label,opt)=>batchApply(mutator,label,opt);
 
   /* ── Undo/Redo ── */
-  const performUndo=async()=>{const d=StorageEngine.active();if(!d)return;const s=StorageEngine.undo(d);if(s){await reloadPdf(d);await renderActiveDoc();UIEngine.toast('info','Undo: '+s.label)}};
-  const performRedo=async()=>{const d=StorageEngine.active();if(!d)return;const s=StorageEngine.redo(d);if(s){await reloadPdf(d);await renderActiveDoc();UIEngine.toast('info','Redo: '+s.label)}};
+  const goHistory=async(doc,i,verb)=>{if(i<0||i>=doc.history.length||i===doc.historyIdx)return;cancelModes();await task(verb+'…',async()=>{const s=doc.history[i],nb=new Uint8Array(s.bytes),pdf=await openPdfjs(nb);doc.pdfDoc.destroy();doc.pdfDoc=pdf;doc.pageCount=pdf.numPages;doc.pdfBytes=nb;const label=verb==='Undo'?doc.history[doc.historyIdx].label:s.label;doc.historyIdx=i;doc.modified=true;doc.drawings=new Map();await renderActiveDoc();UIEngine.toast('info',`${verb}: ${label}`)});refreshPanel();updateStatus()};
+  const performUndo=async()=>{const d=StorageEngine.active();if(!d)return;if(undoStroke(d))return;if(d.historyIdx<=0){UIEngine.toast('info','Nothing to undo');return}await goHistory(d,d.historyIdx-1,'Undo')};
+  const performRedo=async()=>{const d=StorageEngine.active();if(!d)return;if(d.historyIdx>=d.history.length-1){UIEngine.toast('info','Nothing to redo');return}await goHistory(d,d.historyIdx+1,'Redo')};
 
-  /* ── Placement mode (click on page) ── */
-  const startPlacement=(mode,data)=>{
-    placementMode=mode;placementData=data;
-    // Add click layers to all page wrappers
+  /* ── Interaction modes (place / area select / drag / draw) ── */
+  const showModeBar=(msg,buttons=[])=>{const bar=$('#modeBar');bar.innerHTML='';bar.appendChild(el('span',{textContent:msg}));buttons.forEach(([t,fn,cls])=>bar.appendChild(el('button',{className:'btn btn-sm '+(cls||'btn-secondary'),textContent:t,onClick:fn})));bar.classList.remove('hidden');if(isMobile())$('#toolPanel').classList.remove('open')};
+  const hideModeBar=()=>$('#modeBar').classList.add('hidden');
+  const reopenPanel=()=>{if(currentTool!=='viewer')$('#toolPanel').classList.add('open')};
+  const cancelOverlays=()=>{placement=null;area=null;dragCleanup?.();$$('.click-layer').forEach(c=>c.remove());hideModeBar()};
+  const cancelModes=()=>{cancelOverlays();drawingMode=null;setupDrawing();$$('#dTG [data-d]').forEach(x=>{x.classList.remove('btn-primary');x.classList.add('btn-secondary')})};
+  const done=()=>{cancelModes();reopenPanel()};
+  const cancelDrag=()=>{if(dragCleanup){dragCleanup();hideModeBar()}};
+  const relPoint=(e,node)=>{const r=node.getBoundingClientRect();return{relX:clamp((e.clientX-r.left)/r.width,0,1),relY:clamp((e.clientY-r.top)/r.height,0,1)}};
+
+  /* click once on a page */
+  const startPlacement=(message,onPick)=>{if(!needDoc())return;cancelModes();placement=onPick;showModeBar(message,[['Cancel',done]]);restoreModes()};
+  /* drag rectangles on a page; keep=true lets you select several */
+  const startArea=(message,onBox,buttons=[])=>{if(!needDoc())return;cancelModes();area=onBox;showModeBar(message,[...buttons,['Cancel',done]]);restoreModes()};
+  const restoreModes=()=>{
+    $$('.click-layer').forEach(c=>c.remove());if(!placement&&!area){drawBoxes();return}
     $$('.page-wrapper').forEach(wr=>{
-      const cl=el('div',{className:'click-layer'});
-      const handler=async e=>{
-        e.preventDefault();e.stopPropagation();
-        const r=wr.getBoundingClientRect();const p=getPointer(e);
-        const cx=p.x-r.left,cy=p.y-r.top;
-        const pageNum=parseInt(wr.dataset.page);
-        const doc=StorageEngine.active();if(!doc)return;
-        // Get PDF page size
-        const sz=await PDFEngine.getPageSize(doc.pdfBytes,pageNum-1);
-        // Convert screen coords to PDF coords
-        const scaleX=sz.width/r.width,scaleY=sz.height/r.height;
-        const pdfX=cx*scaleX,pdfY=sz.height-cy*scaleY;
-        await handlePlacement(pageNum,pdfX,pdfY,sz);
-        endPlacement();
-      };
-      cl.addEventListener('click',handler);
-      cl.addEventListener('touchend',handler);
-      wr.appendChild(cl);
+      const cl=el('div',{className:'click-layer'});wr.appendChild(cl);const pn=+wr.dataset.page;
+      if(placement){cl.addEventListener('click',e=>{const fn=placement;if(!fn)return;const p=relPoint(e,wr);done();fn(pn,p,wr)});return}
+      cl.style.touchAction='none';let s=null,box=null;
+      cl.addEventListener('pointerdown',e=>{e.preventDefault();cl.setPointerCapture(e.pointerId);s=relPoint(e,wr);box=el('div',{className:'sel-box'});cl.appendChild(box)});
+      const calc=e=>{const p=relPoint(e,wr);return{x:Math.min(s.relX,p.relX),y:Math.min(s.relY,p.relY),w:Math.abs(p.relX-s.relX),h:Math.abs(p.relY-s.relY)}};
+      cl.addEventListener('pointermove',e=>{if(!s)return;const r=calc(e);Object.assign(box.style,{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'})});
+      cl.addEventListener('pointerup',e=>{if(!s)return;const r=calc(e);s=null;box.remove();const W=+wr.dataset.w,H=+wr.dataset.h;if(r.w*W<3||r.h*H<3)return;area?.({page:pn,x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H})});
+      cl.addEventListener('pointercancel',()=>{s=null;box?.remove()});
     });
-    $('#placementHint').classList.remove('hidden');
-    document.addEventListener('mousemove',movePlacementHint);
-  };
-  const movePlacementHint=e=>{const h=$('#placementHint');h.style.left=e.clientX+'px';h.style.top=e.clientY+'px'};
-  const endPlacement=()=>{placementMode=null;placementData={};$$('.click-layer').forEach(c=>c.remove());$('#placementHint').classList.add('hidden');document.removeEventListener('mousemove',movePlacementHint)};
-
-  const handlePlacement=async(pageNum,pdfX,pdfY,sz)=>{
-    const doc=StorageEngine.active();if(!doc)return;
-    if(placementMode==='link-click'){
-      const url=placementData.url;const text=placementData.text||url;const color=placementData.color||'#0066cc';const fontSize=placementData.fontSize||12;
-      const target=placementData.pageTarget||'current';
-      if(target==='current'){
-        /* Single page — use the clicked page */
-        await batchApply(b=>PDFEngine.addLink(b,pageNum,url,text,{x:pdfX,y:pdfY,fontSize,color}),`Link: ${text}`);
-      }else{
-        /* Multi-page — add real link annotation at same XY on targeted pages */
-        await batchApply(async b=>{
-          const d=await PDFEngine.load(b);const font=await d.embedFont(PDFLib.StandardFonts.Helvetica);const pages=d.getPages();const total=pages.length;
-          const tgts=target==='all'?Array.from({length:total},(_,i)=>i):target==='odd'?Array.from({length:total},(_,i)=>i).filter(i=>i%2===0):Array.from({length:total},(_,i)=>i).filter(i=>i%2===1);
-          for(const pi of tgts){if(pi<0||pi>=pages.length)continue;const pg=pages[pi];const{height:ph}=pg.getSize();
-          /* Scale pdfY relative to each page's height (clicked page may differ from others) */
-          const yRatio=pdfY/sz.height;const adjY=ph*yRatio;const xRatio=pdfX/sz.width;const adjX=pg.getSize().width*xRatio;
-          const tw=font.widthOfTextAtSize(text,fontSize);
-          pg.drawText(text,{x:adjX,y:adjY,size:fontSize,font,color:PDFLib.rgb(0,.27,.8),opacity:1});
-          pg.drawLine({start:{x:adjX,y:adjY-2},end:{x:adjX+tw,y:adjY-2},thickness:0.8,color:PDFLib.rgb(0,.27,.8),opacity:0.6});
-          const la=d.context.register(d.context.obj({Type:'Annot',Subtype:'Link',Rect:[adjX,adjY-4,adjX+tw,adjY+fontSize+2],Border:[0,0,0],C:[0,0,1],A:{Type:'Action',S:'URI',URI:PDFLib.PDFString.of(url)}}));
-          const ea=pg.node.lookup(PDFLib.PDFName.of('Annots'));if(ea&&ea instanceof PDFLib.PDFArray)ea.push(la);else pg.node.set(PDFLib.PDFName.of('Annots'),d.context.obj([la]))}
-          return d.save();
-        },`Link on ${target} pages`);
-      }
-    }else if(placementMode==='text-click'){
-      const text=placementData.text;
-      await batchApply(b=>PDFEngine.addText(b,pageNum,text,{x:pdfX,y:pdfY,...placementData.opts}),`Text added`);
-    }
+    drawBoxes();
   };
 
-  /* ── Tool Panel builder ── */
-  const openTool=tool=>{
-    currentTool=tool;
-    $$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tool===tool));
-    $$('.mnav-btn').forEach(n=>n.classList.toggle('active',n.dataset.tool===tool));
-    const panel=$('#toolPanel'),body=$('#toolPanelBody'),title=$('#toolPanelTitle');
-    body.innerHTML='';endPlacement();drawingMode=null;$$('.drawing-canvas').forEach(c=>c.remove());$$('.wm-drag-overlay').forEach(c=>c.remove());$$('.wm-preview-canvas').forEach(c=>c.remove());
-    if(tool==='viewer'){panel.classList.remove('open');closeMobileSidebar();return}
-    panel.classList.add('open');closeMobileSidebar();
-    const names={text:'Text Tools',watermark:'Watermark',images:'Images',pages:'Pages',drawing:'Drawing',links:'Links',advanced:'Advanced',history:'History'};
-    title.textContent=names[tool]||'Tools';
-    ({text:buildText,watermark:buildWatermark,images:buildImages,pages:buildPages,drawing:buildDrawing,links:buildLinks,advanced:buildAdvanced,history:buildHistory})[tool]?.(body);
+  /* draggable + resizable preview sitting on the current page */
+  const startDrag=(content,{width,height,onApply})=>{
+    cancelModes();const wr=currentWrapper();if(!wr)return;
+    const W=wr.clientWidth,H=wr.clientHeight,vw=$('#viewerArea');
+    const visMid=clamp(vw.scrollTop+vw.clientHeight/2-wr.offsetTop,height/2,Math.max(height/2,H-height/2));
+    const ov=el('div',{className:'wm-drag-overlay',style:{left:(W-width)/2+'px',top:visMid-height/2+'px',width:width+'px',height:height+'px'}});
+    const grip=el('div',{className:'wm-resize'});ov.append(content,grip);wr.appendChild(ov);
+    let mode=null,s;
+    ov.addEventListener('pointerdown',e=>{e.preventDefault();mode=e.target===grip?'size':'move';ov.setPointerCapture(e.pointerId);s={x:e.clientX,y:e.clientY,l:ov.offsetLeft,t:ov.offsetTop,w:ov.offsetWidth,h:ov.offsetHeight}});
+    ov.addEventListener('pointermove',e=>{if(!mode)return;const dx=e.clientX-s.x,dy=e.clientY-s.y;if(mode==='move'){ov.style.left=clamp(s.l+dx,-s.w/2,W-s.w/2)+'px';ov.style.top=clamp(s.t+dy,-s.h/2,H-s.h/2)+'px'}else{const w=Math.max(30,s.w+dx);ov.style.width=w+'px';ov.style.height=w*s.h/s.w+'px';content.onResize?.(w/width)}});
+    ov.addEventListener('pointerup',()=>mode=null);ov.addEventListener('pointercancel',()=>mode=null);
+    dragCleanup=()=>{ov.remove();dragCleanup=null};
+    showModeBar('Drag to move, pull the dot to resize',[['✓ Apply',()=>{const bw=ov.offsetWidth,bh=ov.offsetHeight,r={page:+wr.dataset.page,relX:(ov.offsetLeft+1*0+bw/2)/W,relY:(ov.offsetTop+bh/2)/H,relW:bw/W,relH:bh/H,scale:bw/width};done();onApply(r)},'btn-primary'],['Cancel',done]]);
   };
+
+  /* ── Small panel helpers ── */
+  const val=(c,id)=>c.querySelector('#'+id).value;
+  const nval=(c,id,def)=>{const v=parseFloat(val(c,id));return Number.isFinite(v)?v:def};
+  const on=(c,id,fn)=>c.querySelector('#'+id).onclick=fn;
+  const live=(c,id,out)=>c.querySelector('#'+id).addEventListener('input',e=>c.querySelector('#'+out).textContent=e.target.value);
+  const section=(title,html)=>`<div class="tool-section"><div class="tool-section-title">${title}</div>${html}</div>`;
+  const hint=t=>`<p class="hint">${t}</p>`;
+  const colorF=(id,v,label='Color')=>`<div class="field"><label>${label}</label><input type="color" id="${id}" value="${v}" style="width:100%;height:32px;padding:2px"></div>`;
+  const numF=(id,label,v,extra='')=>`<div class="field"><label>${label}</label><input type="number" id="${id}" value="${v}" ${extra}></div>`;
+  const rangeF=(id,label,v,min,max,unit='')=>`<div class="field"><label>${label}: <span id="${id}V">${v}</span>${unit}</label><input type="range" id="${id}" min="${min}" max="${max}" value="${v}"></div>`;
+  const selF=(id,label,opts)=>`<div class="field"><label>${label}</label><select id="${id}">${opts.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></div>`;
+  const btn=(id,text,cls='btn-secondary')=>`<button class="btn ${cls} btn-block" id="${id}" style="margin-top:5px">${text}</button>`;
+  const PAGES_OPT=[['all','All'],['current','Current'],['odd','Odd'],['even','Even'],['custom','Custom']];
+  const targetF=id=>selF(id,'Pages',PAGES_OPT)+`<div class="field hidden" id="${id}R"><input type="text" id="${id}I" placeholder="1-3,5"></div>`;
+  const wireTarget=(c,id)=>c.querySelector('#'+id).onchange=e=>c.querySelector(`#${id}R`).classList.toggle('hidden',e.target.value!=='custom');
+  /* returns null (and warns) if a custom range is invalid */
+  const target=(c,id)=>{const v=val(c,id);if(v!=='custom')return v;const r=val(c,id+'I');try{PDFEngine.parseRange(r,1e5);return r}catch(e){UIEngine.toast('warning',e.message);return null}};
+  const baseName=d=>d.name.replace(/\.pdf$/i,'');
+  const readBytes=async f=>new Uint8Array(await f.arrayBuffer());
 
   /* ══════ TEXT PANEL ══════ */
-  const buildText=c=>{c.innerHTML=batchToggleHTML()+`
-    <div class="tool-section"><div class="tool-section-title">Add Text</div>
-    <p style="font-size:.75rem;color:var(--text-muted);margin-bottom:8px">Choose mode: click on page to place, or enter coordinates.</p>
-    <div class="mode-toggle"><button class="active" data-m="click">📍 Click to Place</button><button data-m="manual">📐 Manual XY</button></div>
+  const buildText=c=>{c.innerHTML=batchToggleHTML()+section('Add Text',
+    hint('Hindi, ₹ and emoji work too (they are saved as sharp images).')+
+    `<div class="mode-toggle" id="txtMode"><button class="active" data-m="click">📍 Click to Place</button><button data-m="manual">📐 Manual XY</button></div>
     <div class="field"><label>Text</label><textarea id="txtContent" rows="2">Sample Text</textarea></div>
-    <div class="field-row"><div class="field"><label>Font</label><select id="txtFont"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times</option><option value="Courier">Courier</option><option value="HelveticaBold">Helv Bold</option></select></div><div class="field"><label>Size</label><input type="number" id="txtSize" value="16" min="4" max="200"></div></div>
-    <div class="field-row"><div class="field"><label>Color</label><input type="color" id="txtColor" value="#000000" style="width:100%;height:32px;padding:2px"></div><div class="field"><label>Opacity%</label><input type="number" id="txtOpacity" value="100" min="0" max="100"></div></div>
-    <div id="txtManualFields" class="hidden"><div class="field-row"><div class="field"><label>X</label><input type="number" id="txtX" value="50"></div><div class="field"><label>Y</label><input type="number" id="txtY" value="50"></div></div></div>
-    <div class="field"><label>Rotation: <span id="txtRotVal">0</span>°</label><input type="range" id="txtRot" min="0" max="360" value="0"></div>
-    <div id="txtClickSection"><button class="btn btn-primary btn-block" id="txtPlaceBtn">📍 Click on Page to Place Text</button></div>
-    <div id="txtManualSection" class="hidden"><button class="btn btn-primary btn-block" id="txtApplyBtn">Add Text at Coordinates</button></div>
-    </div>
-    <div class="tool-section"><div class="tool-section-title">Header / Footer</div>
-    <div class="field"><label>Header</label><input type="text" id="headerText" placeholder="{page} / {total}"></div>
-    <div class="field"><label>Footer</label><input type="text" id="footerText" placeholder="Page {page} of {total}"></div>
-    <div class="field-row"><div class="field"><label>Size</label><input type="number" id="hfSize" value="10" min="4"></div><div class="field"><label>Color</label><input type="color" id="hfColor" value="#666666" style="width:100%;height:32px;padding:2px"></div></div>
-    <button class="btn btn-secondary btn-block" id="hfBtn">Apply</button></div>
-    <div class="tool-section"><div class="tool-section-title">Page Numbers</div>
-    <div class="field"><label>Position</label><select id="pnPos"><option value="bottom-center">Bottom Center</option><option value="bottom-left">Bottom Left</option><option value="bottom-right">Bottom Right</option><option value="top-center">Top Center</option></select></div>
-    <div class="field"><label>Format</label><input type="text" id="pnFmt" value="Page {page} of {total}"></div>
-    <button class="btn btn-secondary btn-block" id="pnBtn">Add Numbers</button></div>`;
-    wireBatchToggle(c);
-    // Mode toggle
-    c.querySelector('.mode-toggle').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;c.querySelectorAll('.mode-toggle button').forEach(x=>x.classList.remove('active'));b.classList.add('active');const m=b.dataset.m;$('#txtManualFields').classList.toggle('hidden',m!=='manual');$('#txtClickSection').classList.toggle('hidden',m!=='click');$('#txtManualSection').classList.toggle('hidden',m!=='manual')};
-    c.querySelector('#txtRot').oninput=function(){c.querySelector('#txtRotVal').textContent=this.value};
-    // Click to place
-    c.querySelector('#txtPlaceBtn').onclick=()=>{const txt=c.querySelector('#txtContent').value;if(!txt){UIEngine.toast('warning','Enter text');return}const opts={fontFamily:c.querySelector('#txtFont').value,fontSize:parseInt(c.querySelector('#txtSize').value),color:c.querySelector('#txtColor').value,opacity:parseInt(c.querySelector('#txtOpacity').value),rotation:parseInt(c.querySelector('#txtRot').value)};startPlacement('text-click',{text:txt,opts});UIEngine.toast('info','Click anywhere on the page to place text')};
-    // Manual apply
-    c.querySelector('#txtApplyBtn').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const txt=c.querySelector('#txtContent').value;if(!txt)return;const pn=getCurrentPageNum();const sz=await PDFEngine.getPageSize(doc.pdfBytes,pn-1);await applyToPdf(b=>PDFEngine.addText(b,pn,txt,{fontFamily:c.querySelector('#txtFont').value,fontSize:parseInt(c.querySelector('#txtSize').value),color:c.querySelector('#txtColor').value,opacity:parseInt(c.querySelector('#txtOpacity').value),rotation:parseInt(c.querySelector('#txtRot').value),x:parseInt(c.querySelector('#txtX').value),y:sz.height-parseInt(c.querySelector('#txtY').value)}),'Add Text')};
-    // Header/Footer
-    c.querySelector('#hfBtn').onclick=()=>applyToPdf(b=>PDFEngine.addHeaderFooter(b,c.querySelector('#headerText').value,c.querySelector('#footerText').value,{fontSize:parseInt(c.querySelector('#hfSize').value),color:c.querySelector('#hfColor').value}),'Header/Footer');
-    // Page numbers
-    c.querySelector('#pnBtn').onclick=()=>applyToPdf(b=>PDFEngine.addPageNumbers(b,c.querySelector('#pnPos').value,{format:c.querySelector('#pnFmt').value}),'Page Numbers');
+    <div class="field-row">${selF('txtFont','Font',[['Helvetica','Helvetica'],['HelveticaBold','Helv Bold'],['HelveticaOblique','Helv Italic'],['TimesRoman','Times'],['TimesRomanBold','Times Bold'],['Courier','Courier']])}${numF('txtSize','Size',16,'min="4" max="200"')}</div>
+    <div class="field-row">${colorF('txtColor','#000000')}${numF('txtOpacity','Opacity%',100,'min="0" max="100"')}</div>
+    <div id="txtManualFields" class="hidden"><div class="field-row">${numF('txtX','X (from left)',50)}${numF('txtY','Y (from top)',50)}</div></div>
+    ${rangeF('txtRot','Rotation',0,0,360,'°')}
+    <button class="btn btn-primary btn-block" id="txtGo">📍 Click on Page to Place Text</button>`)+
+    section('Header / Footer',hint('Use {page}, {total} and {date}.')+`<div class="field"><label>Header</label><input type="text" id="headerText" placeholder="My Notes · {date}"></div><div class="field"><label>Footer</label><input type="text" id="footerText" placeholder="Page {page} of {total}"></div>${selF('hfAlign','Align',[['left','Left'],['center','Center'],['right','Right']])}<div class="field-row">${numF('hfSize','Size',10,'min="4"')}${colorF('hfColor','#666666')}</div>${btn('hfBtn','Apply')}`)+
+    section('Page Numbers',selF('pnPos','Position',[['bottom-center','Bottom Center'],['bottom-left','Bottom Left'],['bottom-right','Bottom Right'],['top-center','Top Center'],['top-left','Top Left'],['top-right','Top Right']])+`<div class="field"><label>Format</label><input type="text" id="pnFmt" value="Page {page} of {total}"></div><div class="field-row">${numF('pnStart','Start at',1)}${numF('pnSize','Size',10,'min="4"')}</div>${btn('pnBtn','Add Numbers')}`);
+    wireBatchToggle(c);live(c,'txtRot','txtRotV');let mode='click';
+    c.querySelector('#txtMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;c.querySelectorAll('#txtMode button').forEach(x=>x.classList.toggle('active',x===b));c.querySelector('#txtManualFields').classList.toggle('hidden',mode!=='manual');c.querySelector('#txtGo').textContent=mode==='click'?'📍 Click on Page to Place Text':'Add Text at Coordinates'};
+    on(c,'txtGo',()=>{const text=val(c,'txtContent');if(!text.trim()){UIEngine.toast('warning','Enter text');return}
+      const o={fontFamily:val(c,'txtFont'),fontSize:nval(c,'txtSize',16),color:val(c,'txtColor'),opacity:nval(c,'txtOpacity',100),rotation:nval(c,'txtRot',0)};
+      if(mode==='click')startPlacement('Click on the page to place text',(pn,p)=>applyToPdf(async b=>{const d=await PDFEngine.load(b);const g=PDFEngine.geo(d.getPage(Math.min(pn,d.getPageCount())-1));return PDFEngine.addText(b,Math.min(pn,d.getPageCount()),text,{...o,x:p.relX*g.w,y:(1-p.relY)*g.h-o.fontSize*.4})},'Add Text'));
+      else applyToPdf((b,d,cur)=>PDFEngine.addText(b,Math.min(cur,d.pageCount),text,{...o,x:nval(c,'txtX',50),top:nval(c,'txtY',50)}),'Add Text')});
+    on(c,'hfBtn',()=>applyToPdf(b=>PDFEngine.addHeaderFooter(b,val(c,'headerText'),val(c,'footerText'),{align:val(c,'hfAlign'),fontSize:nval(c,'hfSize',10),color:val(c,'hfColor')}),'Header/Footer'));
+    on(c,'pnBtn',()=>applyToPdf(b=>PDFEngine.addPageNumbers(b,val(c,'pnPos'),{format:val(c,'pnFmt'),startNum:nval(c,'pnStart',1),fontSize:nval(c,'pnSize',10)}),'Page Numbers'));
   };
 
   /* ══════ WATERMARK PANEL ══════ */
-  const buildWatermark=c=>{c.innerHTML=batchToggleHTML()+`
-    <div class="tool-section"><div class="tool-section-title">Text Watermark</div>
-    <p style="font-size:.73rem;color:var(--text-muted);margin-bottom:6px">Two modes: drag on page for position, or use preset grid.</p>
-    <div class="mode-toggle" id="wmMode"><button class="active" data-m="drag">🖐️ Drag on Page</button><button data-m="preset">📍 Preset Grid</button></div>
+  const grid=id=>`<div class="field"><label>Position</label><div class="position-grid" id="${id}">${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(p=>`<button data-pos="${p}"${p==='center'?' class="active"':''}>${p==='center'?'C':p.split('-').map(w=>w[0].toUpperCase()).join('')}</button>`).join('')}</div></div>`;
+  const buildWatermark=c=>{c.innerHTML=batchToggleHTML()+section('Text Watermark',
+    `<div class="mode-toggle" id="wmMode"><button class="active" data-m="preset">📍 Preset Grid</button><button data-m="drag">🖐️ Drag on Page</button></div>
     <div class="field"><label>Text</label><input type="text" id="wmText" value="CONFIDENTIAL"></div>
-    <div class="field"><label>Font</label><select id="wmFont"><option value="Helvetica">Helvetica</option><option value="HelveticaBold">Helv Bold</option><option value="Courier">Courier</option></select></div>
-    <div class="field-row"><div class="field"><label>Size</label><input type="number" id="wmSize" value="48" min="8" max="200"></div><div class="field"><label>Color</label><input type="color" id="wmColor" value="#cc0000" style="width:100%;height:32px;padding:2px"></div></div>
-    <div class="field"><label>Opacity: <span id="wmOpV">30</span>%</label><input type="range" id="wmOp" min="0" max="100" value="30"></div>
-    <div class="field"><label>Rotation: <span id="wmRotV">315</span>°</label><input type="range" id="wmRot" min="0" max="360" value="315"></div>
-    <div id="wmPresetSection" class="hidden"><div class="field"><label>Position</label><div class="position-grid" id="wmPG"><button data-pos="top-left">TL</button><button data-pos="top-center">TC</button><button data-pos="top-right">TR</button><button data-pos="center-left">CL</button><button data-pos="center" class="active">C</button><button data-pos="center-right">CR</button><button data-pos="bottom-left">BL</button><button data-pos="bottom-center">BC</button><button data-pos="bottom-right">BR</button></div></div></div>
-    <div class="field"><label class="checkbox-row"><input type="checkbox" id="wmTile"> Tile mode</label></div>
-    <div class="field"><label>Pages</label><select id="wmTarget"><option value="all">All</option><option value="odd">Odd</option><option value="even">Even</option><option value="current">Current</option><option value="custom">Custom</option></select></div>
-    <div class="field hidden" id="wmCR"><label>Range</label><input type="text" id="wmRI" placeholder="1-3,5"></div>
-    <div class="tool-section-title" style="margin-top:10px">Preview</div>
-    <div class="watermark-preview"><canvas id="wmPC" width="280" height="362"></canvas></div>
-    <div class="btn-group" style="margin-top:10px">
-      <button class="btn btn-primary btn-block" id="wmDragBtn">🖐️ Drag on Page & Apply</button>
-      <button class="btn btn-secondary btn-block hidden" id="wmApplyBtn">Apply Watermark</button>
-    </div>
-    </div>
-    <div class="tool-section" style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px">
-    <div class="tool-section-title">Image Watermark</div>
-    <div class="mode-toggle" id="wmImgMode"><button class="active" data-m="drag">🖐️ Drag</button><button data-m="preset">📍 Preset</button></div>
-    <div class="field"><label>Image</label><input type="file" id="wmIF" accept="image/png,image/jpeg,image/webp" style="font-size:.78rem"></div>
-    <div class="field"><label>Scale: <span id="wmISV">30</span>%</label><input type="range" id="wmIS" min="5" max="200" value="30"></div>
-    <div class="field"><label>Opacity: <span id="wmIOV">30</span>%</label><input type="range" id="wmIO" min="0" max="100" value="30"></div>
-    <div class="field"><label>Rotation: <span id="wmIRV">0</span>°</label><input type="range" id="wmIR" min="0" max="360" value="0"></div>
-    <div id="wmImgPresetSection" class="hidden"><div class="field"><label>Position</label><div class="position-grid" id="wmIPG"><button data-pos="top-left">TL</button><button data-pos="top-center">TC</button><button data-pos="top-right">TR</button><button data-pos="center-left">CL</button><button data-pos="center" class="active">C</button><button data-pos="center-right">CR</button><button data-pos="bottom-left">BL</button><button data-pos="bottom-center">BC</button><button data-pos="bottom-right">BR</button></div></div></div>
-    <div class="field"><label>Pages</label><select id="wmIT"><option value="all">All</option><option value="odd">Odd</option><option value="even">Even</option><option value="current">Current</option></select></div>
-    <div class="watermark-preview"><canvas id="wmIPC" width="280" height="362"></canvas></div>
-    <div class="btn-group" style="margin-top:10px">
-      <button class="btn btn-primary btn-block" id="wmIDragBtn">🖐️ Drag on Page & Apply</button>
-      <button class="btn btn-secondary btn-block hidden" id="wmIApplyBtn">Apply Image Watermark</button>
-    </div>
-    </div>`;
-
-    wireBatchToggle(c);
-    let wmPos='center',wmDragMode='drag';
-    let wmImgData=null,wmImgEl=null,wmImgType=null,wmImgPos='center',wmImgDragMode='drag';
-
-    const getTextOpts=()=>({fontFamily:c.querySelector('#wmFont').value,fontSize:parseInt(c.querySelector('#wmSize').value),color:c.querySelector('#wmColor').value,opacity:parseInt(c.querySelector('#wmOp').value),rotation:parseInt(c.querySelector('#wmRot').value),position:wmPos,tile:c.querySelector('#wmTile').checked});
-
-    const updateTextPrev=()=>{WatermarkEngine.drawTextPreview(c.querySelector('#wmPC'),c.querySelector('#wmText').value||'WATERMARK',getTextOpts())};
-
-    ['#wmText','#wmFont','#wmSize','#wmColor','#wmOp','#wmRot','#wmTile'].forEach(s=>{const e=c.querySelector(s);if(e)e.addEventListener('input',updateTextPrev)});
-    c.querySelector('#wmOp').oninput=function(){c.querySelector('#wmOpV').textContent=this.value};
-    c.querySelector('#wmRot').oninput=function(){c.querySelector('#wmRotV').textContent=this.value};
-    c.querySelector('#wmTarget').onchange=function(){c.querySelector('#wmCR').classList.toggle('hidden',this.value!=='custom')};
-
-    // Text mode toggle
-    c.querySelector('#wmMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;c.querySelectorAll('#wmMode button').forEach(x=>x.classList.remove('active'));b.classList.add('active');wmDragMode=b.dataset.m;c.querySelector('#wmPresetSection').classList.toggle('hidden',wmDragMode!=='preset');c.querySelector('#wmDragBtn').classList.toggle('hidden',wmDragMode!=='drag');c.querySelector('#wmApplyBtn').classList.toggle('hidden',wmDragMode!=='preset');updateTextPrev()};
-
-    c.querySelector('#wmPG').onclick=e=>{if(e.target.dataset.pos){c.querySelectorAll('#wmPG button').forEach(b=>b.classList.remove('active'));e.target.classList.add('active');wmPos=e.target.dataset.pos;updateTextPrev()}};
-
-    // Drag on page for text watermark
-    c.querySelector('#wmDragBtn').onclick=()=>{
-      const doc=StorageEngine.active();if(!doc){UIEngine.toast('warning','No doc');return}
-      const pn=getCurrentPageNum();const wr=$(`[data-page="${pn}"]`);if(!wr)return;
-      const opts=getTextOpts();const text=c.querySelector('#wmText').value;if(!text){UIEngine.toast('warning','Enter text');return}
-      // Add draggable overlay
-      $$('.wm-drag-overlay').forEach(x=>x.remove());
-      const ov=el('div',{className:'wm-drag-overlay',style:{left:'30%',top:'40%',width:'40%',height:'auto',minHeight:'40px',padding:'8px'}});
-      ov.innerHTML=`<div class="wm-label" style="font-size:${clamp(opts.fontSize*0.5,10,24)}px;color:${opts.color};opacity:${opts.opacity/100};transform:rotate(${opts.rotation}deg)">${text}</div><div class="wm-resize"></div>`;
-      wr.appendChild(ov);
-      // Make draggable
-      let isDrag=false,sX,sY,oX,oY;
-      const onStart=e=>{e.preventDefault();isDrag=true;const p=getPointer(e);sX=p.x;sY=p.y;oX=ov.offsetLeft;oY=ov.offsetTop};
-      const onMove=e=>{if(!isDrag)return;const p=getPointer(e);ov.style.left=(oX+p.x-sX)+'px';ov.style.top=(oY+p.y-sY)+'px'};
-      const onEnd=()=>{isDrag=false};
-      ov.addEventListener('mousedown',onStart);ov.addEventListener('touchstart',onStart,{passive:false});
-      document.addEventListener('mousemove',onMove);document.addEventListener('touchmove',onMove);
-      document.addEventListener('mouseup',onEnd);document.addEventListener('touchend',onEnd);
-      // Add apply button
-      const applyBtn=el('button',{className:'btn btn-primary btn-sm',textContent:'✓ Apply Here',style:{position:'absolute',bottom:'-32px',left:'0',zIndex:'10'}});
-      ov.appendChild(applyBtn);
-      applyBtn.onclick=async()=>{
-        const rect=wr.getBoundingClientRect();const oleft=ov.offsetLeft,otop=ov.offsetTop;
-        const canvas=wr.querySelector('canvas');if(!canvas)return;
-        const sz=await PDFEngine.getPageSize(doc.pdfBytes,pn-1);
-        const scX=sz.width/canvas.width,scY=sz.height/canvas.height;
-        const pdfX=oleft*scX,pdfY=sz.height-otop*scY;
-        let target=c.querySelector('#wmTarget').value;if(target==='custom')target=c.querySelector('#wmRI').value;
-        ov.remove();document.removeEventListener('mousemove',onMove);document.removeEventListener('touchmove',onMove);
-        await applyToPdf(b=>PDFEngine.addTextWatermark(b,text,{...opts,customX:pdfX,customY:pdfY,pageTarget:target}),'Text Watermark');
-      };
-      UIEngine.toast('info','Drag watermark to position, then click Apply');
-    };
-
-    // Preset apply
-    c.querySelector('#wmApplyBtn').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const text=c.querySelector('#wmText').value;if(!text)return;let target=c.querySelector('#wmTarget').value;if(target==='custom')target=c.querySelector('#wmRI').value;await applyToPdf(b=>PDFEngine.addTextWatermark(b,text,{...getTextOpts(),pageTarget:target}),'Text Watermark')};
-
-    // Image watermark
-    c.querySelector('#wmIF').onchange=e=>{const f=e.target.files?.[0];if(!f)return;wmImgType=f.type;const r=new FileReader();r.onload=()=>{wmImgData=new Uint8Array(r.result);wmImgEl=new Image();wmImgEl.onload=()=>updateImgPrev();wmImgEl.src=URL.createObjectURL(f)};r.readAsArrayBuffer(f)};
-    const getImgOpts=()=>({scale:parseInt(c.querySelector('#wmIS').value)/100,opacity:parseInt(c.querySelector('#wmIO').value),rotation:parseInt(c.querySelector('#wmIR').value),position:wmImgPos});
-    const updateImgPrev=()=>{if(!wmImgEl)return;WatermarkEngine.drawImagePreview(c.querySelector('#wmIPC'),wmImgEl,getImgOpts())};
-    ['#wmIS','#wmIO','#wmIR'].forEach(s=>{c.querySelector(s)?.addEventListener('input',updateImgPrev)});
-    c.querySelector('#wmIS').oninput=function(){c.querySelector('#wmISV').textContent=this.value};
-    c.querySelector('#wmIO').oninput=function(){c.querySelector('#wmIOV').textContent=this.value};
-    c.querySelector('#wmIR').oninput=function(){c.querySelector('#wmIRV').textContent=this.value};
-
-    c.querySelector('#wmImgMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;c.querySelectorAll('#wmImgMode button').forEach(x=>x.classList.remove('active'));b.classList.add('active');wmImgDragMode=b.dataset.m;c.querySelector('#wmImgPresetSection').classList.toggle('hidden',wmImgDragMode!=='preset');c.querySelector('#wmIDragBtn').classList.toggle('hidden',wmImgDragMode!=='drag');c.querySelector('#wmIApplyBtn').classList.toggle('hidden',wmImgDragMode!=='preset')};
-
-    c.querySelector('#wmIPG').onclick=e=>{if(e.target.dataset.pos){c.querySelectorAll('#wmIPG button').forEach(b=>b.classList.remove('active'));e.target.classList.add('active');wmImgPos=e.target.dataset.pos;updateImgPrev()}};
-
-    // Image drag on page
-    c.querySelector('#wmIDragBtn').onclick=()=>{
-      if(!wmImgEl||!wmImgData){UIEngine.toast('warning','Select image first');return}
-      const doc=StorageEngine.active();if(!doc)return;
-      const pn=getCurrentPageNum();const wr=$(`[data-page="${pn}"]`);if(!wr)return;
-      $$('.wm-drag-overlay').forEach(x=>x.remove());
-      const opts=getImgOpts();const sc=opts.scale;
-      const iw=Math.round(wmImgEl.width*sc*0.5),ih=Math.round(wmImgEl.height*sc*0.5);
-      const ov=el('div',{className:'wm-drag-overlay',style:{left:'30%',top:'30%',width:iw+'px',height:ih+'px'}});
-      const imgPrev=el('img',{src:wmImgEl.src,style:{width:'100%',height:'100%',opacity:opts.opacity/100,transform:`rotate(${opts.rotation}deg)`,pointerEvents:'none'}});
-      ov.appendChild(imgPrev);
-      const resH=el('div',{className:'wm-resize'});ov.appendChild(resH);
-      wr.appendChild(ov);
-      // Drag
-      let isDrag=false,sX,sY,oX,oY;
-      const onStart=e=>{if(e.target===resH)return;e.preventDefault();isDrag=true;const p=getPointer(e);sX=p.x;sY=p.y;oX=ov.offsetLeft;oY=ov.offsetTop};
-      const onMove=e=>{if(!isDrag)return;const p=getPointer(e);ov.style.left=(oX+p.x-sX)+'px';ov.style.top=(oY+p.y-sY)+'px'};
-      const onEnd=()=>{isDrag=false};
-      ov.addEventListener('mousedown',onStart);ov.addEventListener('touchstart',onStart,{passive:false});
-      document.addEventListener('mousemove',onMove);document.addEventListener('touchmove',onMove);
-      document.addEventListener('mouseup',onEnd);document.addEventListener('touchend',onEnd);
-      // Resize
-      let isResize=false,rsX,rsY,rw,rh;
-      resH.addEventListener('mousedown',e=>{e.preventDefault();e.stopPropagation();isResize=true;rsX=e.clientX;rsY=e.clientY;rw=ov.offsetWidth;rh=ov.offsetHeight});
-      resH.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();isResize=true;const p=getPointer(e);rsX=p.x;rsY=p.y;rw=ov.offsetWidth;rh=ov.offsetHeight},{passive:false});
-      document.addEventListener('mousemove',e=>{if(!isResize)return;ov.style.width=Math.max(20,rw+e.clientX-rsX)+'px';ov.style.height=Math.max(20,rh+e.clientY-rsY)+'px'});
-      document.addEventListener('touchmove',e=>{if(!isResize)return;const p=getPointer(e);ov.style.width=Math.max(20,rw+p.x-rsX)+'px';ov.style.height=Math.max(20,rh+p.y-rsY)+'px'});
-      document.addEventListener('mouseup',()=>{isResize=false});
-      document.addEventListener('touchend',()=>{isResize=false});
-      // Apply button
-      const applyBtn=el('button',{className:'btn btn-primary btn-sm',textContent:'✓ Apply',style:{position:'absolute',bottom:'-32px',left:'0',zIndex:'10'}});
-      ov.appendChild(applyBtn);
-      applyBtn.onclick=async()=>{
-        const canvas=wr.querySelector('canvas');if(!canvas)return;
-        const sz=await PDFEngine.getPageSize(doc.pdfBytes,pn-1);
-        const scX=sz.width/canvas.width,scY=sz.height/canvas.height;
-        const pdfX=ov.offsetLeft*scX,pdfY=sz.height-ov.offsetTop*scY-ov.offsetHeight*scY;
-        const pdfW=ov.offsetWidth*scX,pdfH=ov.offsetHeight*scY;
-        ov.remove();document.removeEventListener('mousemove',onMove);document.removeEventListener('touchmove',onMove);
-        await applyToPdf(b=>PDFEngine.addImageWatermark(b,wmImgData,wmImgType,{...opts,customX:pdfX,customY:pdfY,customW:pdfW,customH:pdfH,pageTarget:c.querySelector('#wmIT').value}),'Image Watermark');
-      };
-      UIEngine.toast('info','Drag & resize watermark, then Apply');
-    };
-
-    c.querySelector('#wmIApplyBtn').onclick=async()=>{if(!wmImgData){UIEngine.toast('warning','Select image');return}await applyToPdf(b=>PDFEngine.addImageWatermark(b,wmImgData,wmImgType,{...getImgOpts(),pageTarget:c.querySelector('#wmIT').value}),'Image Watermark')};
-
-    setTimeout(updateTextPrev,50);
+    ${selF('wmFont','Font',[['HelveticaBold','Helv Bold'],['Helvetica','Helvetica'],['TimesRomanBold','Times Bold'],['Courier','Courier']])}
+    <div class="field-row">${numF('wmSize','Size',48,'min="8" max="200"')}${colorF('wmColor','#cc0000')}</div>
+    ${rangeF('wmOp','Opacity',30,0,100,'%')}${rangeF('wmRot','Rotation',315,0,360,'°')}
+    <div id="wmPS">${grid('wmPG')}</div>
+    <div class="field"><label class="checkbox-row"><input type="checkbox" id="wmTile"> Tile across page</label></div>
+    ${targetF('wmT')}
+    <div class="watermark-preview"><canvas id="wmPC" width="280" height="396"></canvas></div>
+    <button class="btn btn-primary btn-block" id="wmGo" style="margin-top:10px">Apply Watermark</button>`)+
+    section('Image Watermark',`<div class="mode-toggle" id="wiMode"><button class="active" data-m="preset">📍 Preset</button><button data-m="drag">🖐️ Drag</button></div>
+    <div class="field"><label>Image</label><input type="file" id="wiF" accept="image/*" style="font-size:.78rem"></div>
+    ${rangeF('wiS','Width (% of page)',40,5,100,'%')}${rangeF('wiO','Opacity',30,0,100,'%')}${rangeF('wiR','Rotation',0,0,360,'°')}
+    <div id="wiPS">${grid('wiPG')}</div>
+    <div class="field"><label class="checkbox-row"><input type="checkbox" id="wiTile"> Tile across page</label></div>
+    ${targetF('wiT')}
+    <div class="watermark-preview"><canvas id="wiPC" width="280" height="396"></canvas></div>
+    <button class="btn btn-primary btn-block" id="wiGo" style="margin-top:10px">Apply Image Watermark</button>`);
+    wireBatchToggle(c);wireTarget(c,'wmT');wireTarget(c,'wiT');
+    ['wmOp','wmRot','wiS','wiO','wiR'].forEach(i=>live(c,i,i+'V'));
+    let pos='center',mode='preset',iPos='center',iMode='preset',img=null,imgBytes=null;
+    const pageDims=()=>{const w=currentWrapper();return w?{w:+w.dataset.w,h:+w.dataset.h}:{w:595,h:842}};
+    const tOpts=()=>({fontFamily:val(c,'wmFont'),fontSize:nval(c,'wmSize',48),color:val(c,'wmColor'),opacity:nval(c,'wmOp',30),rotation:nval(c,'wmRot',315),position:pos,tile:c.querySelector('#wmTile').checked});
+    const iOpts=()=>{const d=pageDims();return{scale:img?d.w*nval(c,'wiS',40)/100/img.width:.3,widthPct:nval(c,'wiS',40)/100,opacity:nval(c,'wiO',30),rotation:nval(c,'wiR',0),position:iPos,tile:c.querySelector('#wiTile').checked}};
+    const prevT=()=>WatermarkEngine.draw(c.querySelector('#wmPC'),pageDims(),{...tOpts(),text:val(c,'wmText')||'WATERMARK'});
+    const prevI=()=>WatermarkEngine.draw(c.querySelector('#wiPC'),pageDims(),{...iOpts(),img});
+    const wire=(ids,fn)=>ids.forEach(i=>['input','change'].forEach(ev=>c.querySelector('#'+i).addEventListener(ev,fn)));
+    wire(['wmText','wmFont','wmSize','wmColor','wmOp','wmRot','wmTile'],prevT);wire(['wiS','wiO','wiR','wiTile'],prevI);
+    const toggles=(modeId,secId,goId,labels,set)=>c.querySelector('#'+modeId).onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;c.querySelectorAll(`#${modeId} button`).forEach(x=>x.classList.toggle('active',x===b));set(b.dataset.m);c.querySelector('#'+secId).classList.toggle('hidden',b.dataset.m==='drag');c.querySelector('#'+goId).textContent=labels[b.dataset.m]};
+    toggles('wmMode','wmPS','wmGo',{preset:'Apply Watermark',drag:'🖐️ Place by Dragging'},m=>mode=m);
+    toggles('wiMode','wiPS','wiGo',{preset:'Apply Image Watermark',drag:'🖐️ Place by Dragging'},m=>iMode=m);
+    const gridWire=(id,set,fn)=>c.querySelector('#'+id).onclick=e=>{const b=e.target.closest('[data-pos]');if(!b)return;c.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle('active',x===b));set(b.dataset.pos);fn()};
+    gridWire('wmPG',p=>pos=p,prevT);gridWire('wiPG',p=>iPos=p,prevI);
+    on(c,'wmGo',()=>{if(!needDoc())return;const text=val(c,'wmText');if(!text.trim()){UIEngine.toast('warning','Enter text');return}const t=target(c,'wmT');if(t==null)return;const o={...tOpts(),pageTarget:t};
+      const go=extra=>applyToPdf((b,d,cur)=>PDFEngine.addTextWatermark(b,text,{...o,...extra,current:cur}),'Text Watermark');
+      if(mode==='preset'||o.tile)return go({});
+      const z=StorageEngine.active().zoom,m=document.createElement('canvas').getContext('2d');m.font=`bold ${o.fontSize*z}px sans-serif`;
+      const lab=el('div',{className:'wm-label',textContent:text,style:{fontSize:o.fontSize*z+'px',color:o.color,opacity:Math.max(.25,o.opacity/100),transform:`rotate(${o.rotation}deg)`,whiteSpace:'nowrap',lineHeight:'1',fontWeight:'700'}});
+      lab.onResize=k=>lab.style.fontSize=o.fontSize*z*k+'px';
+      startDrag(lab,{width:m.measureText(text).width+16,height:o.fontSize*z+16,onApply:r=>go({relX:r.relX,relY:r.relY,fontSize:o.fontSize*r.scale})})});
+    c.querySelector('#wiF').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const im=new Image();const url=URL.createObjectURL(f);im.src=url;try{await im.decode();img=im;imgBytes=await readBytes(f);prevI()}catch(err){img=imgBytes=null;UIEngine.toast('error','Could not read that image')}};
+    on(c,'wiGo',()=>{if(!needDoc())return;if(!img){UIEngine.toast('warning','Select an image first');return}const t=target(c,'wiT');if(t==null)return;const o=iOpts(),bytes=imgBytes,aspect=img.height/img.width;
+      const go=extra=>applyToPdf(async(b,d,cur)=>{const pd=await PDFEngine.load(b);const g=PDFEngine.geo(pd.getPage(Math.min(cur,d.pageCount)-1));return PDFEngine.addImageWatermark(b,bytes,{...o,scale:g.w*o.widthPct/img.width,pageTarget:t,current:cur,aspect,...extra})},'Image Watermark');
+      if(iMode==='preset'||o.tile)return go({});
+      const w=currentWrapper().clientWidth*o.widthPct;
+      startDrag(el('img',{src:img.src,style:{width:'100%',height:'100%',opacity:Math.max(.25,o.opacity/100),transform:`rotate(${o.rotation}deg)`,pointerEvents:'none'}}),{width:w,height:w*aspect,onApply:r=>go({relX:r.relX,relY:r.relY,relW:r.relW})})});
+    setTimeout(prevT,30);setTimeout(prevI,30);
   };
 
   /* ══════ IMAGES PANEL ══════ */
-  const buildImages=c=>{c.innerHTML=batchToggleHTML()+`
-    <div class="tool-section"><div class="tool-section-title">Add Image</div>
-    <div class="field"><label>Image</label><input type="file" id="imgF" accept="image/png,image/jpeg,image/webp" style="font-size:.78rem"></div>
-    <div class="field-row"><div class="field"><label>X</label><input type="number" id="imgX" value="50"></div><div class="field"><label>Y</label><input type="number" id="imgY" value="50"></div></div>
-    <div class="field-row"><div class="field"><label>W</label><input type="number" id="imgW" value="200" min="10"></div><div class="field"><label>H</label><input type="number" id="imgH" value="200" min="10"></div></div>
-    <div class="field"><label>Opacity: <span id="imgOV">100</span>%</label><input type="range" id="imgO" min="0" max="100" value="100"></div>
-    <div class="field"><label>Rotation: <span id="imgRV">0</span>°</label><input type="range" id="imgR" min="0" max="360" value="0"></div>
-    <button class="btn btn-primary btn-block" id="imgBtn">Add Image</button></div>
-    <div class="tool-section"><div class="tool-section-title">Signature Pad</div>
-    <canvas class="sig-canvas" id="sigC"></canvas>
-    <div class="btn-group" style="margin-top:6px"><button class="btn btn-secondary btn-sm" id="sigClr">Clear</button><button class="btn btn-primary btn-sm" id="sigApp">Add Signature</button></div></div>`;
-    wireBatchToggle(c);
-    c.querySelector('#imgO').oninput=function(){c.querySelector('#imgOV').textContent=this.value};
-    c.querySelector('#imgR').oninput=function(){c.querySelector('#imgRV').textContent=this.value};
-    c.querySelector('#imgBtn').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const f=c.querySelector('#imgF').files?.[0];if(!f){UIEngine.toast('warning','Select image');return}const bytes=new Uint8Array(await f.arrayBuffer());const pn=getCurrentPageNum();const sz=await PDFEngine.getPageSize(doc.pdfBytes,pn-1);await applyToPdf(b=>PDFEngine.addImage(b,pn,bytes,f.type,{x:parseInt(c.querySelector('#imgX').value),y:sz.height-parseInt(c.querySelector('#imgY').value)-parseInt(c.querySelector('#imgH').value),width:parseInt(c.querySelector('#imgW').value),height:parseInt(c.querySelector('#imgH').value),opacity:parseInt(c.querySelector('#imgO').value),rotation:parseInt(c.querySelector('#imgR').value),scale:1}),'Add Image')};
-    // Signature
-    const sc=c.querySelector('#sigC');if(sc){const ctx=sc.getContext('2d');sc.width=sc.offsetWidth||260;sc.height=160;let d=false;ctx.lineWidth=2;ctx.strokeStyle='#000';ctx.lineCap='round';
-    const start=e=>{d=true;ctx.beginPath();const r=sc.getBoundingClientRect();const p=getPointer(e);ctx.moveTo(p.x-r.left,p.y-r.top);e.preventDefault()};
-    const move=e=>{if(!d)return;const r=sc.getBoundingClientRect();const p=getPointer(e);ctx.lineTo(p.x-r.left,p.y-r.top);ctx.stroke()};
-    const end=()=>{d=false};
-    sc.addEventListener('mousedown',start);sc.addEventListener('touchstart',start,{passive:false});
-    sc.addEventListener('mousemove',move);sc.addEventListener('touchmove',move,{passive:false});
-    sc.addEventListener('mouseup',end);sc.addEventListener('touchend',end);
-    c.querySelector('#sigClr').onclick=()=>ctx.clearRect(0,0,sc.width,sc.height);
-    c.querySelector('#sigApp').onclick=()=>{const doc=StorageEngine.active();if(!doc)return;sc.toBlob(async blob=>{const bytes=new Uint8Array(await blob.arrayBuffer());const pn=getCurrentPageNum();const sz=await PDFEngine.getPageSize(doc.pdfBytes,pn-1);await applyToPdf(b=>PDFEngine.addImage(b,pn,bytes,'image/png',{x:50,y:sz.height-150,width:200,height:80,opacity:100,scale:1}),'Signature')},'image/png')}}
+  const buildImages=c=>{c.innerHTML=batchToggleHTML()+section('Add Image',`<div class="field"><label>Image (PNG, JPG, WebP…)</label><input type="file" id="imgF" accept="image/*" style="font-size:.78rem"></div>
+    ${rangeF('imgS','Width (% of page)',35,5,100,'%')}${rangeF('imgO','Opacity',100,0,100,'%')}${rangeF('imgR','Rotation',0,0,360,'°')}
+    <button class="btn btn-primary btn-block" id="imgDrag">🖐️ Place on Page (drag & resize)</button>
+    <details style="margin-top:8px"><summary class="hint">Exact position (points)</summary><div class="field-row">${numF('imgX','X',50)}${numF('imgY','Y from top',50)}</div><div class="field-row">${numF('imgW','Width',200)}${numF('imgH','Height (0 = auto)',0)}</div>${btn('imgBtn','Add at Coordinates')}</details>`)+
+    section('Signature Pad',`<canvas class="sig-canvas" id="sigC"></canvas><div class="field-row" style="margin-top:6px">${colorF('sigCol','#0a1f8f','Ink')}${numF('sigW','Pen width',2.5,'min="1" max="10" step="0.5"')}</div><div class="btn-group"><button class="btn btn-secondary btn-sm" id="sigClr">Clear</button><button class="btn btn-primary btn-sm" id="sigApp">Place Signature</button><button class="btn btn-secondary btn-sm" id="sigDl">Save PNG</button></div>`);
+    wireBatchToggle(c);['imgS','imgO','imgR'].forEach(i=>live(c,i,i+'V'));
+    const getFile=async()=>{const f=c.querySelector('#imgF').files?.[0];if(!f){UIEngine.toast('warning','Select an image first');return null}const im=new Image();im.src=URL.createObjectURL(f);try{await im.decode()}catch(e){UIEngine.toast('error','Could not read that image');return null}return{bytes:await readBytes(f),im}};
+    const placeImage=(bytes,im,pct,o,label)=>{if(!needDoc())return;const w=currentWrapper().clientWidth*pct,aspect=im.height/im.width;
+      startDrag(el('img',{src:im.src,style:{width:'100%',height:'100%',opacity:Math.max(.25,o.opacity/100),transform:`rotate(${o.rotation}deg)`,pointerEvents:'none'}}),{width:w,height:w*aspect,onApply:r=>applyToPdf((b,d)=>PDFEngine.addImageWatermark(b,bytes,{...o,relX:r.relX,relY:r.relY,relW:r.relW,aspect,pageTarget:String(Math.min(r.page,d.pageCount))}),label)})};
+    on(c,'imgDrag',async()=>{const f=await getFile();if(f)placeImage(f.bytes,f.im,nval(c,'imgS',35)/100,{opacity:nval(c,'imgO',100),rotation:nval(c,'imgR',0)},'Add Image')});
+    on(c,'imgBtn',async()=>{if(!needDoc())return;const f=await getFile();if(!f)return;applyToPdf((b,d,cur)=>PDFEngine.addImage(b,Math.min(cur,d.pageCount),f.bytes,{x:nval(c,'imgX',50),top:nval(c,'imgY',50),width:nval(c,'imgW',200),height:nval(c,'imgH',0),opacity:nval(c,'imgO',100),rotation:nval(c,'imgR',0)}),'Add Image')});
+    /* Signature */
+    const sc=c.querySelector('#sigC'),ctx=sc.getContext('2d');sc.width=560;sc.height=320;let drawing=false,box=null;
+    const at=e=>{const r=sc.getBoundingClientRect();return{x:(e.clientX-r.left)*sc.width/r.width,y:(e.clientY-r.top)*sc.height/r.height}};
+    const grow=p=>{box=box?{a:Math.min(box.a,p.x),b:Math.min(box.b,p.y),c:Math.max(box.c,p.x),d:Math.max(box.d,p.y)}:{a:p.x,b:p.y,c:p.x,d:p.y}};
+    sc.addEventListener('pointerdown',e=>{e.preventDefault();sc.setPointerCapture(e.pointerId);drawing=true;const p=at(e);ctx.strokeStyle=val(c,'sigCol');ctx.lineWidth=nval(c,'sigW',2.5)*2;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+.1,p.y);ctx.stroke();grow(p)});
+    sc.addEventListener('pointermove',e=>{if(!drawing)return;const p=at(e);ctx.lineTo(p.x,p.y);ctx.stroke();grow(p)});
+    ['pointerup','pointercancel'].forEach(n=>sc.addEventListener(n,()=>drawing=false));
+    const trimmed=()=>{if(!box){UIEngine.toast('warning','Draw your signature first');return null}const pad=12,x=Math.max(0,box.a-pad),y=Math.max(0,box.b-pad),w=Math.min(sc.width,box.c+pad)-x,h=Math.min(sc.height,box.d+pad)-y;const t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').drawImage(sc,x,y,w,h,0,0,w,h);return t};
+    on(c,'sigClr',()=>{ctx.clearRect(0,0,sc.width,sc.height);box=null});
+    on(c,'sigApp',async()=>{const t=trimmed();if(!t)return;const bytes=await RasterEngine.toBytes(t,'image/png'),im=new Image();im.src=t.toDataURL();await im.decode();placeImage(bytes,im,.3,{opacity:100,rotation:0},'Signature')});
+    on(c,'sigDl',()=>{const t=trimmed();if(t)t.toBlob(b=>ExportEngine.saveBlob(b,'signature.png'))});
   };
 
   /* ══════ PAGES PANEL ══════ */
-  const buildPages=c=>{const doc=StorageEngine.active();c.innerHTML=`
-    <div class="tool-section"><div class="tool-section-title">Page Operations</div>
-    <div class="btn-group"><button class="btn btn-secondary btn-sm" id="pgAdd">+ Blank</button><button class="btn btn-secondary btn-sm" id="pgDup">Duplicate</button><button class="btn btn-secondary btn-sm" id="pgRotCW">↻ CW</button><button class="btn btn-secondary btn-sm" id="pgRotCCW">↺ CCW</button><button class="btn btn-danger btn-sm" id="pgDel">Delete</button></div></div>
-    <div class="tool-section"><div class="tool-section-title">Move Page</div>
-    <div class="field-row"><div class="field"><label>From</label><input type="number" id="pgF" value="1" min="1"></div><div class="field"><label>To</label><input type="number" id="pgT" value="1" min="1"></div></div>
-    <button class="btn btn-secondary btn-block btn-sm" id="pgMov">Move</button></div>
-    <div class="tool-section"><div class="tool-section-title">Extract</div><div class="field"><label>Range</label><input type="text" id="pgER" placeholder="1-3,5"></div><button class="btn btn-secondary btn-block btn-sm" id="pgEx">Extract</button></div>
-    <div class="tool-section"><div class="tool-section-title">Merge</div><div class="field"><input type="file" id="pgMF" accept=".pdf" multiple style="font-size:.78rem"></div><button class="btn btn-secondary btn-block btn-sm" id="pgMrg">Merge</button></div>
-    <div class="tool-section"><div class="tool-section-title">Split</div><button class="btn btn-secondary btn-block btn-sm" id="pgSpl">Split All Pages</button></div>`;
+  const buildPages=c=>{c.innerHTML=
+    section('Organizer',hint('See every page: reorder, rotate, duplicate, delete.')+`<button class="btn btn-primary btn-block" id="pgOrg">🗂️ Open Page Organizer</button>`)+
+    section('Current Page',`<div class="btn-group"><button class="btn btn-secondary btn-sm" id="pgAdd">+ Blank</button><button class="btn btn-secondary btn-sm" id="pgDup">Duplicate</button><button class="btn btn-secondary btn-sm" id="pgRotCW">↻ CW</button><button class="btn btn-secondary btn-sm" id="pgRotCCW">↺ CCW</button><button class="btn btn-danger btn-sm" id="pgDel">Delete</button></div>`)+
+    section('All / Range',`<div class="field"><label>Page range</label><input type="text" id="pgRange" placeholder="1-3,5"></div><div class="btn-group"><button class="btn btn-secondary btn-sm" id="rgEx">Extract</button><button class="btn btn-danger btn-sm" id="rgDel">Delete</button><button class="btn btn-secondary btn-sm" id="rgRot">Rotate 90°</button><button class="btn btn-secondary btn-sm" id="pgRotAll">Rotate All</button><button class="btn btn-secondary btn-sm" id="pgRev">Reverse Order</button></div>`)+
+    section('Move Page',`<div class="field-row">${numF('pgF','From',1,'min="1"')}${numF('pgT','To',1,'min="1"')}</div>${btn('pgMov','Move')}`)+
+    section('Merge',`<div class="field"><input type="file" id="pgMF" accept=".pdf" multiple style="font-size:.78rem"></div>${btn('pgMrg','Append to Current PDF')}${btn('pgMrgAll','Merge All Open Tabs → New')}`)+
+    section('Split',btn('pgSpl','Split Every Page (ZIP)')+`<div class="field" style="margin-top:8px">${numF('pgN','Or split every N pages',5,'min="1"')}</div>${btn('pgSplN','Split by N (ZIP)')}`)+
+    section('Crop',`<div class="field-row">${numF('crT','Top',0,'min="0"')}${numF('crB','Bottom',0,'min="0"')}</div><div class="field-row">${numF('crL','Left',0,'min="0"')}${numF('crR','Right',0,'min="0"')}</div>${targetF('crP')}${btn('crGo','Crop by Margins (pt)')}${btn('crSel','✂️ Crop by Selecting Area')}`)+
+    section('Resize & N-up',selF('rsS','Page size',[['A4','A4'],['A3','A3'],['A5','A5'],['Letter','Letter'],['Legal','Legal']])+btn('rsGo','Resize All Pages')+btn('nu2','2 Pages per Sheet → New')+btn('nu4','4 Pages per Sheet → New'));
+    wireTarget(c,'crP');
     const cp=()=>getCurrentPageNum()-1;
-    c.querySelector('#pgAdd').onclick=()=>pgAction('addBlank',cp());
-    c.querySelector('#pgDup').onclick=()=>pgAction('duplicate',cp());
-    c.querySelector('#pgRotCW').onclick=()=>pgAction('rotate',cp(),90);
-    c.querySelector('#pgRotCCW').onclick=()=>pgAction('rotate',cp(),270);
-    c.querySelector('#pgDel').onclick=()=>pgAction('delete',cp());
-    c.querySelector('#pgMov').onclick=()=>pgAction('move',parseInt(c.querySelector('#pgF').value)-1,parseInt(c.querySelector('#pgT').value)-1);
-    c.querySelector('#pgEx').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const r=c.querySelector('#pgER').value;if(!r)return;const idxs=[];r.split(',').forEach(p=>{p=p.trim();if(p.includes('-')){const[a,b]=p.split('-').map(Number);for(let i=a;i<=b;i++)idxs.push(i-1)}else idxs.push(parseInt(p)-1)});const ex=await PDFEngine.extractPages(doc.pdfBytes,idxs);ExportEngine.clearCache();await ExportEngine.download(ex,'extracted.pdf');UIEngine.toast('success','Extracted')};
-    c.querySelector('#pgMrg').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const fs=c.querySelector('#pgMF').files;if(!fs?.length)return;const all=[doc.pdfBytes];for(const f of fs)all.push(new Uint8Array(await f.arrayBuffer()));await applyToPdf(()=>PDFEngine.mergePDFs(all),'Merge')};
-    c.querySelector('#pgSpl').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const pages=await PDFEngine.splitPDF(doc.pdfBytes);ExportEngine.clearCache();for(let i=0;i<pages.length;i++){await ExportEngine.download(pages[i],`${doc.name.replace('.pdf','')}_p${i+1}.pdf`);await sleep(300)}UIEngine.toast('success',`Split ${pages.length} pages`)};
+    on(c,'pgOrg',openOrganizer);
+    on(c,'pgAdd',()=>pgAction('addBlank',cp()));on(c,'pgDup',()=>pgAction('duplicate',cp()));on(c,'pgRotCW',()=>pgAction('rotate',cp(),90));on(c,'pgRotCCW',()=>pgAction('rotate',cp(),270));on(c,'pgDel',()=>pgAction('delete',cp()));
+    on(c,'pgMov',()=>pgAction('move',nval(c,'pgF',0)-1,nval(c,'pgT',0)-1));
+    const range=()=>{const d=needDoc();if(!d)return null;try{return PDFEngine.parseRange(val(c,'pgRange'),d.pageCount)}catch(e){UIEngine.toast('warning',e.message);return null}};
+    on(c,'rgEx',()=>{const r=range();if(!r)return;const d=StorageEngine.active();task('Extracting…',async()=>{await flushDrawings(d);await ExportEngine.download(await PDFEngine.extractPages(d.pdfBytes,r),baseName(d)+'_extracted.pdf');UIEngine.toast('success',`Extracted ${r.length} pages`)})});
+    on(c,'rgDel',()=>{const r=range();if(!r)return;if(r.length>=StorageEngine.active().pageCount){UIEngine.toast('warning','Cannot delete every page');return}applyToPdf(b=>PDFEngine.deletePages(b,r),'Delete pages',{single:true})});
+    on(c,'rgRot',()=>{const r=range();if(r)applyToPdf(b=>PDFEngine.rotatePages(b,r,90),'Rotate pages',{single:true})});
+    on(c,'pgRotAll',()=>applyToPdf((b,d)=>PDFEngine.rotatePages(b,[...Array(d.pageCount).keys()],90),'Rotate all',{single:true}));
+    on(c,'pgRev',()=>applyToPdf(b=>PDFEngine.reversePages(b),'Reverse order',{single:true}));
+    on(c,'pgMrg',()=>{const d=needDoc();if(!d)return;const fs=[...c.querySelector('#pgMF').files];if(!fs.length){UIEngine.toast('warning','Choose PDFs to append');return}applyToPdf(async b=>{const all=[b];for(const f of fs)all.push(await readBytes(f));return PDFEngine.mergePDFs(all)},'Merge',{single:true})});
+    on(c,'pgMrgAll',()=>{const docs=StorageEngine.all();if(docs.length<2){UIEngine.toast('warning','Open at least 2 PDFs');return}newDocFrom('merged.pdf',async()=>{for(const d of docs)await flushDrawings(d);return PDFEngine.mergePDFs(docs.map(d=>d.pdfBytes))})});
+    const split=n=>{const d=needDoc();if(!d)return;if(!(n>=1)){UIEngine.toast('warning','N must be 1 or more');return}task('Splitting…',async()=>{await flushDrawings(d);const files=[];for(let i=0;i<d.pageCount;i+=n){const idx=[...Array(Math.min(n,d.pageCount-i)).keys()].map(k=>i+k);loading(true,`Splitting ${i+1}/${d.pageCount}`,i/d.pageCount);files.push({name:`${sanitizeFn(baseName(d))}_${n===1?'p'+(i+1):'p'+(i+1)+'-'+(i+idx.length)}.pdf`,data:await PDFEngine.extractPages(d.pdfBytes,idx)})}await ExportEngine.zip(files,sanitizeFn(baseName(d))+'_split.zip');UIEngine.toast('success',`Split into ${files.length} files`)})};
+    on(c,'pgSpl',()=>split(1));on(c,'pgSplN',()=>split(Math.floor(nval(c,'pgN',0))));
+    on(c,'crGo',()=>{const m={top:nval(c,'crT',0),bottom:nval(c,'crB',0),left:nval(c,'crL',0),right:nval(c,'crR',0)};if(!Object.values(m).some(v=>v>0)){UIEngine.toast('warning','Enter a margin');return}const t=target(c,'crP');if(t!=null)applyToPdf((b,d,cur)=>PDFEngine.cropPages(b,m,t,cur),'Crop')});
+    on(c,'crSel',()=>{const t=target(c,'crP');if(t==null)return;startArea('Drag the area you want to KEEP',bx=>{const w=$(`.page-wrapper[data-page="${bx.page}"]`),m={left:bx.x,top:bx.y,right:+w.dataset.w-bx.x-bx.w,bottom:+w.dataset.h-bx.y-bx.h};done();applyToPdf((b,d,cur)=>PDFEngine.cropPages(b,m,t==='current'?String(Math.min(bx.page,d.pageCount)):t,cur),'Crop')})});
+    on(c,'rsGo',()=>applyToPdf(b=>PDFEngine.resizePages(b,val(c,'rsS')),'Resize'));
+    const nup=n=>{const d=needDoc();if(d)newDocFrom(`${baseName(d)}_${n}up.pdf`,async()=>{await flushDrawings(d);return PDFEngine.nUp(d.pdfBytes,n)})};
+    on(c,'nu2',()=>nup(2));on(c,'nu4',()=>nup(4));
   };
 
-  /* ══════ DRAWING PANEL ══════ */
-  const buildDrawing=c=>{c.innerHTML=`
-    <div class="tool-section"><div class="tool-section-title">Tools</div>
-    <div class="btn-group" id="dTG"><button class="btn btn-secondary btn-sm" data-d="freehand">✏️ Free</button><button class="btn btn-secondary btn-sm" data-d="rectangle">▭ Rect</button><button class="btn btn-secondary btn-sm" data-d="circle">○ Circle</button><button class="btn btn-secondary btn-sm" data-d="line">╱ Line</button><button class="btn btn-secondary btn-sm" data-d="arrow">→ Arrow</button><button class="btn btn-secondary btn-sm" data-d="highlight">🖍️ Highlight</button></div></div>
-    <div class="tool-section"><div class="tool-section-title">Options</div>
-    <div class="field"><label>Color</label><input type="color" id="dC" value="#ff0000" style="width:100%;height:32px;padding:2px"></div>
-    <div class="field"><label>Width: <span id="dWV">2</span></label><input type="range" id="dW" min="1" max="20" value="2"></div>
-    <div class="field"><label>Opacity: <span id="dOV">100</span>%</label><input type="range" id="dO" min="10" max="100" value="100"></div>
-    <div class="field"><label class="checkbox-row"><input type="checkbox" id="dFill"> Filled</label></div></div>
-    <div class="tool-section"><button class="btn btn-secondary btn-block btn-sm" id="dBake">Bake into PDF</button><button class="btn btn-danger btn-block btn-sm" id="dClear" style="margin-top:5px">Clear All</button></div>`;
-    c.querySelector('#dW').oninput=function(){c.querySelector('#dWV').textContent=this.value};
-    c.querySelector('#dO').oninput=function(){c.querySelector('#dOV').textContent=this.value};
-    c.querySelector('#dTG').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;c.querySelectorAll('[data-d]').forEach(x=>{x.classList.remove('btn-primary');x.classList.add('btn-secondary')});b.classList.add('btn-primary');b.classList.remove('btn-secondary');drawingMode=b.dataset.d;setupDrawing()};
-    c.querySelector('#dClear').onclick=()=>{const doc=StorageEngine.active();if(!doc)return;doc.drawings.clear();$$('.drawing-canvas').forEach(c=>c.getContext('2d').clearRect(0,0,c.width,c.height));UIEngine.toast('info','Cleared')};
-    c.querySelector('#dBake').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;try{StorageEngine.pushHist(doc,'Bake Drawings');let b=doc.pdfBytes;for(const[pn,ds]of doc.drawings)for(const d of ds){if(['rectangle','circle','line'].includes(d.type))b=await PDFEngine.drawShape(b,pn,d)}doc.pdfBytes=new Uint8Array(b);doc.drawings.clear();await reloadPdf(doc);await renderActiveDoc();UIEngine.toast('success','Baked')}catch(e){UIEngine.toast('error',e.message)}};
+  const newDocFrom=(name,make)=>task('Creating…',async()=>{const doc=await addDoc(name,new Uint8Array(await make()));doc.modified=true;await showActive();UIEngine.toast('success',`Opened ${name} — press Save to download`)});
+
+  /* ══════ PAGE ORGANIZER ══════ */
+  const openOrganizer=async()=>{
+    const doc=needDoc();if(!doc)return;cancelModes();if(isMobile())$('#toolPanel').classList.remove('open');
+    await flushDrawings(doc);
+    let items=[...Array(doc.pageCount).keys()].map(i=>({i,rot:0,sel:false}));const thumbs=[];
+    const gridEl=el('div',{className:'org-grid'});
+    const sel=()=>items.filter(x=>x.sel);
+    const draw=()=>{gridEl.innerHTML='';items.forEach((it,k)=>{const card=el('div',{className:'org-card'+(it.sel?' sel':''),draggable:'true',onClick:()=>{it.sel=!it.sel;draw()}});const box=el('div',{className:'org-thumb'});const t=thumbs[it.i];if(t){const copy=document.createElement('canvas');copy.width=t.width;copy.height=t.height;copy.getContext('2d').drawImage(t,0,0);copy.style.transform=`rotate(${it.rot}deg)${it.rot%180?' scale(.7)':''}`;box.appendChild(copy)}card.append(box,el('span',{textContent:`Page ${it.i+1}`}));
+      card.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',k));card.addEventListener('dragover',e=>e.preventDefault());card.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const f=parseInt(e.dataTransfer.getData('text/plain'));if(Number.isInteger(f)){const[m]=items.splice(f,1);items.splice(k,0,m);draw()}});gridEl.appendChild(card)})};
+    const need=fn=>()=>{if(!sel().length){UIEngine.toast('info','Tap pages to select them first');return}fn();draw()};
+    const shift=d=>{const order=d<0?items.map((_,k)=>k):items.map((_,k)=>k).reverse();for(const k of order){const j=k+d;if(items[k].sel&&items[j]&&!items[j].sel)[items[k],items[j]]=[items[j],items[k]]}};
+    const tool=(t,fn)=>el('button',{className:'btn btn-secondary btn-sm',textContent:t,onClick:fn});
+    const body=el('div',{},[el('div',{className:'btn-group',style:{marginBottom:'10px'}},[tool('Select all',()=>{const v=sel().length!==items.length;items.forEach(x=>x.sel=v);draw()}),tool('◀ Move',need(()=>shift(-1))),tool('Move ▶',need(()=>shift(1))),tool('↻ Rotate',need(()=>sel().forEach(x=>x.rot=(x.rot+90)%360))),tool('Duplicate',need(()=>{items=items.flatMap(x=>x.sel?[x,{...x,sel:false}]:[x])})),tool('Delete',need(()=>{if(sel().length===items.length){UIEngine.toast('warning','Keep at least one page');return}items=items.filter(x=>!x.sel)}))]),gridEl]);
+    const foot=el('div',{style:{display:'flex',gap:'8px'}},[el('button',{className:'btn btn-secondary',textContent:'Cancel',onClick:()=>UIEngine.closeModal()}),el('button',{className:'btn btn-primary',textContent:'Apply Changes',onClick:()=>{UIEngine.closeModal();applyToPdf(b=>PDFEngine.arrange(b,items),'Organize pages',{single:true})}})]);
+    UIEngine.openModal({title:'Page Organizer',body,footer:foot,width:'760px'});draw();
+    const pdf=doc.pdfDoc;for(let i=0;i<doc.pageCount;i++){if(!gridEl.isConnected||doc.pdfDoc!==pdf)return;thumbs[i]=await RenderEngine.renderThumb(pdf,i+1,110);if(i%6===5||i===doc.pageCount-1)draw()}
   };
 
+  /* ══════ DRAWING ══════ */
+  const buildDrawing=c=>{c.innerHTML=
+    section('Tools',hint('Draw on the page. Strokes are saved into the PDF when you press Apply or Save.')+`<div class="btn-group" id="dTG">${[['freehand','✏️ Free'],['highlight','🖍️ Highlight'],['rectangle','▭ Rect'],['circle','○ Ellipse'],['line','╱ Line'],['arrow','→ Arrow'],['eraser','🧽 Eraser']].map(([d,t])=>`<button class="btn btn-secondary btn-sm" data-d="${d}">${t}</button>`).join('')}</div>`)+
+    section('Options',colorF('dC','#ff0000')+colorF('dH','#ffeb3b','Highlight color')+rangeF('dW','Width',2,1,20,' pt')+rangeF('dO','Opacity',100,10,100,'%')+`<div class="field"><label class="checkbox-row"><input type="checkbox" id="dFill"> Filled shapes</label></div>`)+
+    section('Strokes',btn('dBake','Apply to PDF','btn-primary')+btn('dUndo','Undo Last Stroke')+btn('dClear','Clear All','btn-danger'));
+    live(c,'dW','dWV');live(c,'dO','dOV');
+    c.querySelector('#dTG').onclick=e=>{const b=e.target.closest('[data-d]');if(!b||!needDoc())return;cancelModes();drawingMode=b.dataset.d;b.classList.replace('btn-secondary','btn-primary');setupDrawing();showModeBar(`Drawing: ${b.textContent}`,[['Undo',()=>undoStroke(StorageEngine.active())],['✓ Apply',applyDrawings,'btn-primary'],['Done',done]])};
+    on(c,'dBake',applyDrawings);
+    on(c,'dUndo',()=>{if(!undoStroke(StorageEngine.active()))UIEngine.toast('info','No strokes to undo')});
+    on(c,'dClear',()=>{const d=needDoc();if(!d)return;d.drawings=new Map();strokeLog.delete(d);setupDrawing();UIEngine.toast('info','Cleared')});
+  };
+  const applyDrawings=async()=>{const d=needDoc();if(!d)return;if(![...d.drawings.values()].some(a=>a.length)){UIEngine.toast('info','Nothing drawn yet');return}done();await task('Saving drawings…',()=>flushDrawings(d));strokeLog.delete(d);refreshPanel();UIEngine.toast('success','Drawings added to PDF')};
+  const strokeLog=new WeakMap();
+  const undoStroke=d=>{const log=d&&strokeLog.get(d);while(log?.length){const{pn,s}=log.pop();const list=d.drawings.get(pn),k=list?list.indexOf(s):-1;if(k>=0){list.splice(k,1);setupDrawing();return true}}return false};
+
+  const paintStroke=(ctx,s)=>{ctx.save();ctx.strokeStyle=ctx.fillStyle=s.color;ctx.lineWidth=s.width;ctx.globalAlpha=s.opacity;ctx.lineCap=ctx.lineJoin='round';if(s.type==='highlight')ctx.globalCompositeOperation='multiply';ctx.beginPath();
+    if(s.points){ctx.moveTo(s.points[0].x,s.points[0].y);(s.points.length>1?s.points.slice(1):[{x:s.points[0].x+.1,y:s.points[0].y}]).forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke()}
+    else if(s.type==='line'||s.type==='arrow'){ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);if(s.type==='arrow'){const a=Math.atan2(s.y2-s.y1,s.x2-s.x1),L=8+s.width*2;for(const k of[-1,1]){ctx.moveTo(s.x2,s.y2);ctx.lineTo(s.x2-L*Math.cos(a+k*Math.PI/6),s.y2-L*Math.sin(a+k*Math.PI/6))}}ctx.stroke()}
+    else{if(s.type==='rectangle')ctx.rect(s.x,s.y,s.w,s.h);else ctx.ellipse(s.x+s.w/2,s.y+s.h/2,s.w/2,s.h/2,0,0,Math.PI*2);if(s.filled)ctx.fill();ctx.stroke()}ctx.restore()};
+  const nearStroke=(s,p)=>{const seg=(a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};const tol=8+s.width/2;if(s.points)return s.points.some((q,i)=>seg(q,s.points[i+1]||q)<tol);if(s.x1!=null)return seg({x:s.x1,y:s.y1},{x:s.x2,y:s.y2})<tol;return p.x>s.x-tol&&p.x<s.x+s.w+tol&&p.y>s.y-tol&&p.y<s.y+s.h+tol};
+
+  /* Strokes are stored in page points, so they stay put through zoom and re-render */
   const setupDrawing=()=>{
-    $$('.drawing-canvas').forEach(c=>c.remove());if(!drawingMode)return;const doc=StorageEngine.active();if(!doc)return;
-    $$('.page-wrapper').forEach(wr=>{const pn=parseInt(wr.dataset.page);const cv=document.createElement('canvas');cv.className='drawing-canvas';const pc=wr.querySelector('canvas');cv.width=pc?.width||595;cv.height=pc?.height||842;wr.appendChild(cv);
-    const ctx=cv.getContext('2d');let isD=false,sx,sy;
-    const opts=()=>({color:$('#dC')?.value||'#f00',width:parseInt($('#dW')?.value||2),opacity:parseInt($('#dO')?.value||100)/100,filled:$('#dFill')?.checked||false});
-    const toC=(e)=>{const r=cv.getBoundingClientRect();const p=getPointer(e);return{x:(p.x-r.left)*(cv.width/r.width),y:(p.y-r.top)*(cv.height/r.height)}};
-    const start=e=>{isD=true;const c=toC(e);sx=c.x;sy=c.y;if(drawingMode==='freehand'||drawingMode==='highlight'){drawingState={points:[{x:sx,y:sy}]};ctx.beginPath();ctx.moveTo(sx,sy)}e.preventDefault()};
-    const move=e=>{if(!isD)return;const c=toC(e);const o=opts();if(drawingMode==='freehand'){ctx.strokeStyle=o.color;ctx.lineWidth=o.width;ctx.globalAlpha=o.opacity;ctx.lineCap='round';ctx.lineTo(c.x,c.y);ctx.stroke();drawingState.points.push({x:c.x,y:c.y})}else if(drawingMode==='highlight'){ctx.strokeStyle='#ffff00';ctx.lineWidth=20;ctx.globalAlpha=.3;ctx.lineCap='round';ctx.lineTo(c.x,c.y);ctx.stroke();drawingState.points.push({x:c.x,y:c.y})}};
-    const end=e=>{if(!isD)return;isD=false;const c=toC(e);const o=opts();if(!doc.drawings.has(pn))doc.drawings.set(pn,[]);const ds=doc.drawings.get(pn);
-    if(drawingMode==='freehand'||drawingMode==='highlight'){ds.push({type:'freehand',points:drawingState.points,color:drawingMode==='highlight'?'#ff0':o.color,width:drawingMode==='highlight'?20:o.width})}
-    else if(drawingMode==='rectangle'){const x=Math.min(sx,c.x),y=Math.min(sy,c.y),w=Math.abs(c.x-sx),h=Math.abs(c.y-sy);ctx.globalAlpha=o.opacity;ctx.strokeStyle=o.color;ctx.lineWidth=o.width;if(o.filled){ctx.fillStyle=o.color;ctx.fillRect(x,y,w,h)}ctx.strokeRect(x,y,w,h);ds.push({type:'rectangle',x,y,w,h,color:o.color,borderWidth:o.width,filled:o.filled,opacity:o.opacity*100})}
-    else if(drawingMode==='circle'){const cx2=(sx+c.x)/2,cy2=(sy+c.y)/2,rx=Math.abs(c.x-sx)/2,ry=Math.abs(c.y-sy)/2;ctx.globalAlpha=o.opacity;ctx.strokeStyle=o.color;ctx.lineWidth=o.width;ctx.beginPath();ctx.ellipse(cx2,cy2,Math.max(1,rx),Math.max(1,ry),0,0,Math.PI*2);if(o.filled){ctx.fillStyle=o.color;ctx.fill()}ctx.stroke();ds.push({type:'circle',x:cx2-rx,y:cy2-ry,w:rx*2,h:ry*2,color:o.color,borderWidth:o.width,filled:o.filled,opacity:o.opacity*100})}
-    else if(drawingMode==='line'||drawingMode==='arrow'){ctx.globalAlpha=o.opacity;ctx.strokeStyle=o.color;ctx.lineWidth=o.width;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(c.x,c.y);ctx.stroke();if(drawingMode==='arrow'){const a=Math.atan2(c.y-sy,c.x-sx),hl=15;ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(c.x-hl*Math.cos(a-Math.PI/6),c.y-hl*Math.sin(a-Math.PI/6));ctx.moveTo(c.x,c.y);ctx.lineTo(c.x-hl*Math.cos(a+Math.PI/6),c.y-hl*Math.sin(a+Math.PI/6));ctx.stroke()}ds.push({type:'line',x1:sx,y1:sy,x2:c.x,y2:c.y,color:o.color,borderWidth:o.width,opacity:o.opacity*100})}
-    ctx.globalAlpha=1};
-    cv.addEventListener('mousedown',start);cv.addEventListener('touchstart',start,{passive:false});
-    cv.addEventListener('mousemove',move);cv.addEventListener('touchmove',move,{passive:false});
-    cv.addEventListener('mouseup',end);cv.addEventListener('touchend',end)})};
+    $$('.drawing-canvas').forEach(c=>c.remove());const doc=StorageEngine.active();if(!doc)return;
+    $$('.page-wrapper').forEach(wr=>{const pn=+wr.dataset.page,W=+wr.dataset.w,H=+wr.dataset.h;if(!drawingMode&&!doc.drawings.get(pn)?.length)return;
+      const cv=el('canvas',{className:'drawing-canvas'});const k=Math.min(doc.zoom*Math.min(devicePixelRatio||1,2),Math.sqrt(8e6/(W*H)));cv.width=W*k;cv.height=H*k;if(!drawingMode)cv.style.pointerEvents='none';wr.appendChild(cv);
+      const ctx=cv.getContext('2d');let cur=null;
+      const redraw=()=>{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(k,0,0,k,0,0);(doc.drawings.get(pn)||[]).forEach(s=>paintStroke(ctx,s));if(cur)paintStroke(ctx,cur)};
+      const at=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
+      const erase=p=>{const l=doc.drawings.get(pn);if(!l)return;for(let i=l.length-1;i>=0;i--)if(nearStroke(l[i],p))l.splice(i,1);redraw()};
+      let sp=null;
+      cv.addEventListener('pointerdown',e=>{if(!drawingMode)return;e.preventDefault();cv.setPointerCapture(e.pointerId);sp=at(e);if(drawingMode==='eraser')return erase(sp);
+        const hl=drawingMode==='highlight',w=parseFloat($('#dW')?.value||2);cur={type:drawingMode,color:(hl?$('#dH'):$('#dC'))?.value||'#ff0000',width:hl?Math.max(10,w*3):w,opacity:hl?.4:parseInt($('#dO')?.value||100)/100,filled:$('#dFill')?.checked||false};
+        if(drawingMode==='freehand'||hl)cur.points=[sp];else Object.assign(cur,{x:sp.x,y:sp.y,w:0,h:0,x1:sp.x,y1:sp.y,x2:sp.x,y2:sp.y});redraw()});
+      cv.addEventListener('pointermove',e=>{if(!sp)return;const p=at(e);if(drawingMode==='eraser')return erase(p);if(!cur)return;if(cur.points)cur.points.push(p);else Object.assign(cur,{x:Math.min(sp.x,p.x),y:Math.min(sp.y,p.y),w:Math.abs(p.x-sp.x),h:Math.abs(p.y-sp.y),x2:p.x,y2:p.y});redraw()});
+      const end=()=>{sp=null;if(!cur)return;const s=cur;cur=null;if(!s.points&&Math.hypot(s.x2-s.x1,s.y2-s.y1)<2){redraw();return}if(s.type!=='line'&&s.type!=='arrow')delete s.x1;if(!doc.drawings.has(pn))doc.drawings.set(pn,[]);doc.drawings.get(pn).push(s);if(!strokeLog.has(doc))strokeLog.set(doc,[]);strokeLog.get(doc).push({pn,s});redraw()};
+      cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);redraw()})};
+
+  /* ══════ MARKUP PANEL: whiteout, redact, highlight, stamps ══════ */
+  let redactBoxes=[];
+  const drawBoxes=()=>{$$('.redact-box').forEach(b=>b.remove());const d=StorageEngine.active();redactBoxes.filter(b=>b.doc===d?.id&&b.bytes===d.pdfBytes).forEach(b=>{const w=$(`.page-wrapper[data-page="${b.page}"]`);if(!w)return;w.appendChild(el('div',{className:'redact-box',style:{left:b.x/w.dataset.w*100+'%',top:b.y/w.dataset.h*100+'%',width:b.w/w.dataset.w*100+'%',height:b.h/w.dataset.h*100+'%'}}))})};
+  const buildMarkup=c=>{c.innerHTML=
+    section('Whiteout',hint('Covers an area visually. The text underneath can still be copied, so use Secure Redact for private data.')+colorF('woC','#ffffff','Cover color')+btn('woGo','⬜ Select Area to Cover'))+
+    section('Highlight Area',colorF('hlC','#ffeb3b')+btn('hlGo','🖍️ Select Area to Highlight'))+
+    section('Secure Redact',hint('Mark areas, then apply. Every page is flattened to an image so hidden text, links and metadata are truly removed. Text will no longer be selectable.')+btn('rdAdd','⬛ Mark Areas')+btn('rdGo','Apply Redaction → New File','btn-danger')+btn('rdClr','Clear Marks'))+
+    section('Stamps',selF('stP','Preset',['APPROVED','REJECTED','DRAFT','CONFIDENTIAL','PAID','COPY','FINAL','REVIEWED','SAMPLE','DATE'].map(s=>[s,s==='DATE'?"Today's date":s]))+`<div class="field"><label>Or custom text</label><input type="text" id="stT" placeholder="Leave empty to use preset"></div><div class="field-row">${numF('stS','Size',28,'min="8" max="120"')}${colorF('stC','#c62828')}</div>${rangeF('stR','Rotation',345,0,360,'°')}${btn('stGo','🔖 Click on Page to Stamp','btn-primary')}`);
+    live(c,'stR','stRV');
+    const cover=(id,color,op,mult,label)=>on(c,id,()=>startArea(`Drag over the area to ${label.toLowerCase()}`,bx=>applyToPdf(b=>PDFEngine.coverAreas(b,[bx],val(c,color),op,mult),label,{single:true}),[['✓ Done',done,'btn-primary']]));
+    cover('woGo','woC',1,false,'Whiteout');cover('hlGo','hlC',.45,true,'Highlight');
+    on(c,'rdAdd',()=>startArea('Drag over everything to black out',bx=>{const d=StorageEngine.active();redactBoxes.push({...bx,doc:d.id,bytes:d.pdfBytes});drawBoxes()},[['✓ Done',done,'btn-primary']]));
+    on(c,'rdClr',()=>{redactBoxes=[];drawBoxes()});
+    on(c,'rdGo',()=>{const d=needDoc();if(!d)return;done();const boxes=redactBoxes.filter(b=>b.doc===d.id&&b.bytes===d.pdfBytes);if(!boxes.length){UIEngine.toast('warning','Mark at least one area first');return}newDocFrom(baseName(d)+'_redacted.pdf',async()=>{const bytes=await RasterEngine.rebuild(d.pdfDoc,{dpi:170,quality:.9,boxes,progress:(i,n)=>loading(true,`Redacting ${i}/${n}`,i/n)});redactBoxes=[];return bytes})});
+    on(c,'stGo',()=>{let t=val(c,'stT').trim()||val(c,'stP');if(t==='DATE')t=new Date().toLocaleDateString('en-IN');const o={fontSize:nval(c,'stS',28),color:val(c,'stC'),rotation:nval(c,'stR',0)};startPlacement('Click where the stamp should go',(pn,p)=>applyToPdf((b,d)=>PDFEngine.addStamp(b,Math.min(pn,d.pageCount),t,p,o),'Stamp'))});
+  };
+
+  /* ══════ CONVERT PANEL ══════ */
+  const buildConvert=c=>{c.innerHTML=
+    section('Images → PDF',`<div class="field"><input type="file" id="i2F" accept="image/*" multiple style="font-size:.78rem"></div>${selF('i2S','Page size',[['fit','Same as image'],['A4','A4 (fit with margin)']])}${btn('i2Go','Create PDF','btn-primary')}`)+
+    section('PDF → Images',selF('p2T','Format',[['image/jpeg','JPG'],['image/png','PNG']])+selF('p2D','Quality',[['96','Normal (96 dpi)'],['150','High (150 dpi)'],['220','Print (220 dpi)']])+targetF('p2P')+btn('p2Go','Export Images'))+
+    section('Extract Text',hint('Works for PDFs with real text (scanned pages have none).')+`<div class="btn-group"><button class="btn btn-secondary btn-sm" id="txView">View / Copy</button><button class="btn btn-secondary btn-sm" id="txDl">Download .txt</button></div>`)+
+    section('Compress / Grayscale',hint('These turn pages into images: great for scans, but text stops being selectable. The result opens as a new file.')+selF('cmpL','Level',[['120|0.7','Balanced'],['150|0.82','Better quality'],['90|0.55','Smallest size']])+btn('cmpGo','🗜️ Compress')+btn('grayGo','⚫ Make Grayscale'))+
+    section('Other',btn('blankGo','📄 New Blank PDF (A4)')+btn('printGo','🖨️ Print'));
+    wireTarget(c,'p2P');
+    on(c,'i2Go',()=>{const fs=[...c.querySelector('#i2F').files];if(!fs.length){UIEngine.toast('warning','Choose images first');return}const size=val(c,'i2S');newDocFrom('images.pdf',async()=>{const out=await PDFLib.PDFDocument.create();for(const[i,f]of fs.entries()){loading(true,`Image ${i+1}/${fs.length}`,i/fs.length);const bm=await createImageBitmap(f);const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;const x=cv.getContext('2d');const jpg=f.type!=='image/png';if(jpg){x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height)}x.drawImage(bm,0,0);const data=await RasterEngine.toBytes(cv,jpg?'image/jpeg':'image/png',.92);const img=jpg?await out.embedJpg(data):await out.embedPng(data);let W=img.width*.75,H=img.height*.75;if(size==='A4'){[W,H]=PDFLib.PageSizes.A4;if(img.width>img.height)[W,H]=[H,W]}const s=size==='A4'?Math.min((W-40)/img.width,(H-40)/img.height):.75;out.addPage([W,H]).drawImage(img,{x:(W-img.width*s)/2,y:(H-img.height*s)/2,width:img.width*s,height:img.height*s})}return out.save()})});
+    on(c,'p2Go',()=>{const d=needDoc();if(!d)return;const t=target(c,'p2P');if(t==null)return;const type=val(c,'p2T'),dpi=+val(c,'p2D'),ext=type==='image/png'?'png':'jpg',cur=getCurrentPageNum();task('Exporting…',async()=>{await flushDrawings(d);const idx=PDFEngine.resolveTargets(t,d.pageCount,cur),files=[];for(const[k,i]of idx.entries()){loading(true,`Page ${k+1}/${idx.length}`,k/idx.length);const{c:cv}=await RasterEngine.pageCanvas(d.pdfDoc,i+1,dpi);files.push({name:`${sanitizeFn(baseName(d))}_p${i+1}.${ext}`,data:await RasterEngine.toBytes(cv,type,.92)})}if(files.length===1)ExportEngine.saveBlob(new Blob([files[0].data],{type}),files[0].name);else await ExportEngine.zip(files,sanitizeFn(baseName(d))+'_images.zip');UIEngine.toast('success',`Exported ${files.length} image(s)`)})});
+    const allText=async d=>{await flushDrawings(d);let s='';for(let i=1;i<=d.pageCount;i++)s+=`--- Page ${i} ---\n${await RasterEngine.pageText(d.pdfDoc,i)}\n\n`;return s};
+    on(c,'txDl',()=>{const d=needDoc();if(d)task('Reading text…',async()=>ExportEngine.saveBlob(new Blob(['﻿'+await allText(d)],{type:'text/plain;charset=utf-8'}),sanitizeFn(baseName(d))+'.txt'))});
+    on(c,'txView',()=>{const d=needDoc();if(d)task('Reading text…',async()=>{const ta=el('textarea',{rows:'16',style:{width:'100%'}});ta.value=await allText(d);UIEngine.openModal({title:'Extracted Text',body:ta,width:'700px',footer:el('button',{className:'btn btn-primary',textContent:'Copy All',onClick:async()=>{try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.select();document.execCommand('copy')}UIEngine.toast('success','Copied')}})})})});
+    const raster=(suffix,opts,check)=>{const d=needDoc();if(!d)return;task('Processing…',async()=>{await flushDrawings(d);const out=await RasterEngine.rebuild(d.pdfDoc,{...opts,progress:(i,n)=>loading(true,`Page ${i}/${n}`,i/n)});const kb=n=>(n/1024).toFixed(0)+' KB';if(check&&out.length>=d.pdfBytes.length){UIEngine.toast('info',`Already compact: result would be ${kb(out.length)} vs ${kb(d.pdfBytes.length)}. Original kept.`,6000);return}const before=d.pdfBytes.length,nd=await addDoc(baseName(d)+suffix+'.pdf',new Uint8Array(out));nd.modified=true;await showActive();UIEngine.toast('success',check?`${kb(before)} → ${kb(out.length)}`:'Grayscale copy opened',6000)})};
+    on(c,'cmpGo',()=>{const[dpi,q]=val(c,'cmpL').split('|').map(Number);raster('_compressed',{dpi,quality:q},true)});
+    on(c,'grayGo',()=>raster('_gray',{dpi:150,quality:.85,gray:true},false));
+    on(c,'blankGo',()=>newDocFrom('blank.pdf',async()=>{const d=await PDFLib.PDFDocument.create();d.addPage(PDFLib.PageSizes.A4);return d.save()}));
+    on(c,'printGo',printDoc);
+  };
+  const printDoc=async()=>{const d=needDoc();if(!d)return;await flushDrawings(d);const url=URL.createObjectURL(new Blob([d.pdfBytes],{type:'application/pdf'}));
+    if(isMobile()){window.open(url,'_blank');UIEngine.toast('info','Use your browser menu to print');setTimeout(()=>URL.revokeObjectURL(url),60000);return}
+    $('#printFrame')?.remove();const f=el('iframe',{id:'printFrame',src:url,style:{position:'fixed',width:'0',height:'0',border:'0'}});f.onload=()=>setTimeout(()=>{try{f.contentWindow.print()}catch(e){window.open(url,'_blank')}},300);document.body.appendChild(f)};
+
+  /* ══════ FORMS PANEL ══════ */
+  const buildForms=async c=>{const d=StorageEngine.active();if(!d){c.innerHTML=hint('Open a PDF first.');return}
+    let fields;try{fields=await PDFEngine.readForm(d.pdfBytes)}catch(e){c.innerHTML=hint('Could not read form fields.');return}
+    if(currentTool!=='forms'||StorageEngine.active()!==d)return;
+    if(!fields.length){c.innerHTML=section('Form Fields',hint('This PDF has no fillable fields. Use the Text tool to type on it.'));return}
+    c.innerHTML=section(`Form Fields (${fields.length})`,'<div id="ff"></div><label class="checkbox-row" style="margin:8px 0"><input type="checkbox" id="ffFlat"> Flatten (lock answers)</label>'+btn('ffGo','Fill Form','btn-primary'));
+    const box=c.querySelector('#ff');const inputs=fields.map(f=>{let i;if(f.type==='check'){i=el('input',{type:'checkbox'});i.checked=f.value;box.appendChild(el('label',{className:'checkbox-row field'},[i,f.name]));return i}if(f.type==='select'){i=el('select',{},[el('option',{value:'',textContent:'—'}),...f.options.map(o=>el('option',{value:o,textContent:o}))])}else i=el(f.multi?'textarea':'input',f.multi?{rows:'3'}:{type:'text'});i.value=f.value;box.appendChild(el('div',{className:'field'},[el('label',{textContent:f.name}),i]));return i});
+    on(c,'ffGo',()=>{const values=fields.map((f,k)=>({...f,value:f.type==='check'?inputs[k].checked:inputs[k].value}));const flat=c.querySelector('#ffFlat').checked;applyToPdf(b=>PDFEngine.fillForm(b,values,flat),'Fill form',{single:true})});
+  };
+
+  /* ══════ SEARCH PANEL ══════ */
+  let hits=[];
+  const clearHits=()=>{hits=[];$$('.search-hit').forEach(h=>h.remove())};
+  const showHit=async h=>{const w=$(`.page-wrapper[data-page="${h.page}"]`);if(!w)return;$$('.search-hit').forEach(x=>x.remove());hits.filter(x=>x.page===h.page).forEach(x=>w.appendChild(el('div',{className:'search-hit'+(x===h?' current':''),style:{left:x.x/w.dataset.w*100+'%',top:x.y/w.dataset.h*100+'%',width:x.w/w.dataset.w*100+'%',height:x.h/w.dataset.h*100+'%'}})));const vw=$('#viewerArea');vw.scrollTo({top:w.offsetTop+h.y*StorageEngine.active().zoom-vw.clientHeight/2});if(isMobile())$('#toolPanel').classList.remove('open')};
+  const findText=async(doc,q)=>{const out=[];const needle=q.toLowerCase();const m=document.createElement('canvas').getContext('2d');m.font='100px sans-serif';
+    for(let n=1;n<=doc.pageCount;n++){const pg=await doc.pdfDoc.getPage(n),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+      for(const it of tc.items){const s=it.str.toLowerCase();let k=s.indexOf(needle);if(k<0)continue;const t=pdfjsLib.Util.transform(vp.transform,it.transform),h=Math.hypot(t[2],t[3]),ang=Math.atan2(t[1],t[0]),full=m.measureText(it.str).width||1;
+        for(;k>=0;k=s.indexOf(needle,k+needle.length)){const a=m.measureText(it.str.slice(0,k)).width/full*it.width,len=m.measureText(it.str.slice(k,k+q.length)).width/full*it.width;const ux=Math.cos(ang),uy=Math.sin(ang),vx=uy,vy=-ux;
+          const pts=[[a,-h*.22],[a+len,-h*.22],[a,h*.92],[a+len,h*.92]].map(([p,r])=>[t[4]+ux*p+vx*r,t[5]+uy*p+vy*r]);const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);out.push({page:n,x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),snippet:it.str})}}}
+    return out};
+  const buildSearch=c=>{c.innerHTML=section('Find in PDF',`<div class="field"><input type="text" id="sq" placeholder="Search text…"></div><div class="btn-group"><button class="btn btn-primary btn-sm" id="sGo">Find</button><button class="btn btn-secondary btn-sm" id="sPrev">◀</button><button class="btn btn-secondary btn-sm" id="sNext">▶</button></div><p class="hint" id="sCount" style="margin-top:6px"></p><div class="btn-group"><button class="btn btn-secondary btn-sm" id="sHl">Highlight All</button><button class="btn btn-secondary btn-sm" id="sRd">Mark All for Redaction</button></div><div id="sList" style="margin-top:8px"></div>`);
+    clearHits();let k=0,forBytes=null;
+    const show=i=>{if(!hits.length)return;k=(i+hits.length)%hits.length;c.querySelector('#sCount').textContent=`${k+1} of ${hits.length}`;showHit(hits[k])};
+    const run=()=>{const d=needDoc(),q=val(c,'sq').trim();if(!d||!q)return Promise.resolve();return task('Searching…',async()=>{await flushDrawings(d);hits=await findText(d,q);forBytes=d.pdfBytes;const list=c.querySelector('#sList');list.innerHTML='';hits.slice(0,200).forEach((h,i)=>list.appendChild(el('div',{className:'history-item',textContent:`p${h.page}: ${h.snippet.slice(0,60)}`,onClick:()=>show(i)})));c.querySelector('#sCount').textContent=hits.length?`${hits.length} found`:'No matches';if(hits.length)show(0)})};
+    const fresh=()=>{if(!hits.length||forBytes!==StorageEngine.active()?.pdfBytes){UIEngine.toast('info','Search first');return false}return true};
+    on(c,'sGo',run);c.querySelector('#sq').onkeydown=e=>{if(e.key==='Enter')run()};on(c,'sPrev',()=>show(k-1));on(c,'sNext',()=>show(k+1));
+    on(c,'sHl',()=>{if(!fresh())return;const boxes=[...hits];clearHits();applyToPdf(b=>PDFEngine.coverAreas(b,boxes,'#ffeb3b',.45,true),'Highlight matches',{single:true})});
+    on(c,'sRd',()=>{if(!fresh())return;const d=StorageEngine.active();redactBoxes.push(...hits.map(h=>({page:h.page,x:h.x-1,y:h.y-1,w:h.w+2,h:h.h+2,doc:d.id,bytes:d.pdfBytes})));openTool('markup');drawBoxes();UIEngine.toast('info','Check the marks, then Apply Redaction',5000)});
+  };
 
   /* ══════ LINKS PANEL ══════ */
-  const buildLinks=c=>{c.innerHTML=batchToggleHTML()+`
-    <div class="tool-section"><div class="tool-section-title">Add Link</div>
-    <p style="font-size:.73rem;color:var(--text-muted);margin-bottom:8px">Click anywhere on the page to place a link. The text appears at the clicked position.</p>
-    <div class="field"><label>URL</label><input type="url" id="lnkUrl" placeholder="https://example.com"></div>
-    <div class="field"><label>Link Text</label><input type="text" id="lnkText" placeholder="Click here"></div>
-    <div class="field-row"><div class="field"><label>Font Size</label><input type="number" id="lnkSize" value="12" min="6" max="72"></div><div class="field"><label>Color</label><input type="color" id="lnkColor" value="#0066cc" style="width:100%;height:32px;padding:2px"></div></div>
-    <div class="field"><label>Apply to</label><select id="lnkTarget"><option value="current">Current Page Only</option><option value="all">All Pages</option><option value="odd">Odd Pages</option><option value="even">Even Pages</option></select></div>
-    <button class="btn btn-primary btn-block" id="lnkPlaceBtn">📍 Click on Page to Place Link</button>
-    </div>
-    <div class="tool-section"><div class="tool-section-title">Full-Page Clickable Link</div>
-    <p style="font-size:.73rem;color:var(--text-muted);margin-bottom:8px">Adds a subtle underlined link text covering the bottom of the page.</p>
-    <div class="field"><label>URL</label><input type="url" id="fpUrl" placeholder="https://example.com"></div>
-    <div class="field"><label>Label</label><input type="text" id="fpText" value="Visit Link"></div>
-    <div class="field"><label>Pages</label><select id="fpTarget"><option value="all">All Pages</option><option value="current">Current Only</option><option value="odd">Odd</option><option value="even">Even</option></select></div>
-    <button class="btn btn-secondary btn-block" id="fpBtn">Apply Full-Page Link</button>
-    </div>
-    <div class="tool-section"><div class="tool-section-title">Internal Page Link</div>
-    <div class="field"><label>Target Page</label><input type="number" id="intPg" value="1" min="1"></div>
-    <div class="field"><label>Text</label><input type="text" id="intText" placeholder="Go to page 1"></div>
-    <button class="btn btn-secondary btn-block btn-sm" id="intBtn">📍 Click to Place</button>
-    </div>`;
-    wireBatchToggle(c);
-    // Click-to-place link — auto-captures position, applies to selected page target
-    c.querySelector('#lnkPlaceBtn').onclick=()=>{const url=c.querySelector('#lnkUrl').value;if(!url){UIEngine.toast('warning','Enter URL');return}const target=c.querySelector('#lnkTarget').value;startPlacement('link-click',{url,text:c.querySelector('#lnkText').value||url,color:c.querySelector('#lnkColor').value,fontSize:parseInt(c.querySelector('#lnkSize').value),pageTarget:target});UIEngine.toast('info',target==='current'?'Click where you want the link':'Click where you want the link — it will be placed at the same position on '+target+' pages')};
-    // Full page link — real clickable annotation covering entire page
-    c.querySelector('#fpBtn').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const url=c.querySelector('#fpUrl').value;const text=c.querySelector('#fpText').value||url;if(!url){UIEngine.toast('warning','Enter URL');return}
-    await applyToPdf(b=>PDFEngine.addFullPageLink(b,url,text,{pageTarget:c.querySelector('#fpTarget').value}),'Full-Page Link')};
-    // Internal link click-to-place
-    c.querySelector('#intBtn').onclick=()=>{const text=c.querySelector('#intText').value||'Link';const tgtPg=parseInt(c.querySelector('#intPg').value)||1;startPlacement('link-click',{url:`#page=${tgtPg}`,text,color:'#0066cc',fontSize:12});UIEngine.toast('info','Click on page to place')};
+  const buildLinks=c=>{c.innerHTML=batchToggleHTML()+
+    section('Text Link',hint('Adds underlined clickable text where you tap.')+`<div class="field"><label>URL or email</label><input type="url" id="lnkUrl" placeholder="example.com"></div><div class="field"><label>Link Text</label><input type="text" id="lnkText" placeholder="Click here"></div><div class="field-row">${numF('lnkSize','Font Size',12,'min="6" max="72"')}${colorF('lnkColor','#0066cc')}</div>${selF('lnkTarget','Apply to',[['current','Clicked page only'],['all','All Pages'],['odd','Odd Pages'],['even','Even Pages']])}<button class="btn btn-primary btn-block" id="lnkGo">📍 Click on Page to Place Link</button>`)+
+    section('Area Link',hint('Make any part of a page (a logo, a picture) clickable.')+`<div class="field"><label>URL</label><input type="url" id="arUrl" placeholder="example.com"></div>${btn('arGo','▭ Select Area')}`)+
+    section('Whole-Page Link',hint('Makes the whole page clickable and adds a small label at the bottom.')+`<div class="field"><label>URL</label><input type="url" id="fpUrl" placeholder="example.com"></div><div class="field"><label>Label</label><input type="text" id="fpText" value="Visit Link"></div>${targetF('fpT')}${btn('fpBtn','Apply')}`)+
+    section('Jump to Page Link',`<div class="field-row">${numF('intPg','Target Page',1,'min="1"')}<div class="field"><label>Text</label><input type="text" id="intText" placeholder="Go to page 1"></div></div>${btn('intBtn','📍 Click to Place')}`)+
+    section('Remove',btn('lnkRm','Remove All Links','btn-danger'));
+    wireBatchToggle(c);wireTarget(c,'fpT');
+    const url=id=>{const u=val(c,id).trim();if(!u)UIEngine.toast('warning','Enter a URL');return u};
+    const textLink=(link,text,o,t)=>startPlacement('Click where the link should go',(pn,p)=>applyToPdf((b,d)=>{const idx=t==='current'?[Math.min(pn,d.pageCount)-1]:PDFEngine.resolveTargets(t,d.pageCount);return PDFEngine.addLink(b,idx,link,text,p,o)},'Add link'));
+    on(c,'lnkGo',()=>{const u=url('lnkUrl');if(u)textLink({url:u},val(c,'lnkText')||u,{fontSize:nval(c,'lnkSize',12),color:val(c,'lnkColor')},val(c,'lnkTarget'))});
+    on(c,'arGo',()=>{const u=url('arUrl');if(u)startArea('Drag over the area to make clickable',bx=>{done();applyToPdf(b=>PDFEngine.addAreaLink(b,bx,{url:u}),'Area link',{single:true})})});
+    on(c,'fpBtn',()=>{const u=url('fpUrl'),t=target(c,'fpT');if(u&&t!=null)applyToPdf((b,d,cur)=>PDFEngine.addFullPageLink(b,u,val(c,'fpText')||u,{pageTarget:t,current:cur}),'Page link')});
+    on(c,'intBtn',()=>{const d=needDoc();if(!d)return;const n=Math.floor(nval(c,'intPg',0));if(n<1||n>d.pageCount){UIEngine.toast('warning',`Target page must be 1-${d.pageCount}`);return}textLink({page:n},val(c,'intText')||`Go to page ${n}`,{fontSize:12},'current')});
+    on(c,'lnkRm',()=>{if(confirm('Remove every link from the PDF?'))applyToPdf(b=>PDFEngine.removeLinks(b),'Remove links')});
   };
 
   /* ══════ ADVANCED PANEL ══════ */
-  const buildAdvanced=c=>{const doc=StorageEngine.active();c.innerHTML=`
-    <div class="tool-section"><div class="tool-section-title">Metadata</div>
-    <div class="field"><label>Title</label><input type="text" id="mT"></div>
-    <div class="field"><label>Author</label><input type="text" id="mA"></div>
-    <div class="field"><label>Subject</label><input type="text" id="mS"></div>
-    <div class="field"><label>Creator</label><input type="text" id="mC"></div>
-    <div class="btn-group"><button class="btn btn-secondary btn-sm" id="mLoad">Load</button><button class="btn btn-primary btn-sm" id="mSave">Save</button></div></div>
-    <div class="tool-section"><div class="tool-section-title">PDF Info</div>
-    ${doc?`<div class="info-row"><span class="lbl">File</span><span class="val">${doc.name}</span></div><div class="info-row"><span class="lbl">Pages</span><span class="val">${doc.pageCount}</span></div><div class="info-row"><span class="lbl">Size</span><span class="val">${(doc.pdfBytes.length/1024).toFixed(1)} KB</span></div><div class="info-row"><span class="lbl">Modified</span><span class="val">${doc.modified?'Yes':'No'}</span></div>`:'<p style="font-size:.8rem;color:var(--text-muted)">No doc open</p>'}</div>
-    <div class="tool-section"><div class="tool-section-title">Batch</div><button class="btn btn-secondary btn-block btn-sm" id="batchSave">Save All Documents</button></div>`;
-    c.querySelector('#mLoad').onclick=async()=>{const doc=StorageEngine.active();if(!doc)return;const m=await PDFEngine.getMeta(doc.pdfBytes);c.querySelector('#mT').value=m.title;c.querySelector('#mA').value=m.author;c.querySelector('#mS').value=m.subject;c.querySelector('#mC').value=m.creator;UIEngine.toast('info','Loaded')};
-    c.querySelector('#mSave').onclick=()=>applyToPdf(b=>PDFEngine.setMeta(b,{title:c.querySelector('#mT').value,author:c.querySelector('#mA').value,subject:c.querySelector('#mS').value,creator:c.querySelector('#mC').value}),'Metadata');
-    c.querySelector('#batchSave').onclick=()=>ExportEngine.saveAll();
+  const buildAdvanced=c=>{const doc=StorageEngine.active();c.innerHTML=
+    section('Metadata',[['mT','Title'],['mA','Author'],['mS','Subject'],['mC','Creator'],['mK','Keywords']].map(([i,l])=>`<div class="field"><label>${l}</label><input type="text" id="${i}"></div>`).join('')+`<div class="btn-group"><button class="btn btn-secondary btn-sm" id="mLoad">Reload</button><button class="btn btn-primary btn-sm" id="mSave">Save</button></div>`)+
+    section('PDF Info','<div id="info"></div>')+
+    section('Files',btn('rename','✏️ Rename Current File')+btn('batchSave','Save All Documents')+btn('zipSave','Download All as ZIP'));
+    const info=c.querySelector('#info');
+    if(doc){const w=currentWrapper();[['File',doc.name],['Pages',doc.pageCount],['Size',(doc.pdfBytes.length/1024).toFixed(1)+' KB'],['Page size',w?`${Math.round(w.dataset.w)} × ${Math.round(w.dataset.h)} pt`:'–'],['Unsaved changes',doc.modified?'Yes':'No']].forEach(([l,v])=>info.appendChild(el('div',{className:'info-row'},[el('span',{className:'lbl',textContent:l}),el('span',{className:'val',textContent:String(v)})])))}else info.innerHTML=hint('No doc open');
+    const load=async()=>{const d=StorageEngine.active();if(!d)return;try{const m=await PDFEngine.getMeta(d.pdfBytes);[['mT','title'],['mA','author'],['mS','subject'],['mC','creator'],['mK','keywords']].forEach(([i,k])=>c.querySelector('#'+i).value=m[k])}catch(e){UIEngine.toast('error','Could not read metadata')}};
+    load();on(c,'mLoad',load);
+    on(c,'mSave',()=>{const m={title:val(c,'mT'),author:val(c,'mA'),subject:val(c,'mS'),creator:val(c,'mC'),keywords:val(c,'mK')};applyToPdf(b=>PDFEngine.setMeta(b,m),'Metadata')});
+    on(c,'rename',()=>{const d=needDoc();if(!d)return;const n=prompt('New file name:',baseName(d))?.trim();if(n){d.name=n.replace(/\.pdf$/i,'')+'.pdf';refreshTabs();refreshPanel()}});
+    on(c,'batchSave',()=>ExportEngine.saveAll());on(c,'zipSave',()=>task('Zipping…',()=>ExportEngine.zipAll()));
   };
 
   /* ══════ HISTORY PANEL ══════ */
-  const buildHistory=c=>{const doc=StorageEngine.active();c.innerHTML=`
-    <div class="tool-section"><div class="tool-section-title">Undo / Redo</div>
-    <div class="btn-group"><button class="btn btn-secondary btn-sm" id="hU">⟲ Undo</button><button class="btn btn-secondary btn-sm" id="hR">⟳ Redo</button></div></div>
-    <div class="tool-section"><div class="tool-section-title">Timeline</div><div id="hTL"></div></div>`;
-    c.querySelector('#hU').onclick=performUndo;c.querySelector('#hR').onclick=performRedo;
-    const tl=c.querySelector('#hTL');
-    if(doc?.history.length){doc.history.forEach((s,i)=>{const it=el('div',{className:`history-item${i===doc.historyIdx?' current':''}`,textContent:`${s.label} — ${new Date(s.time).toLocaleTimeString()}`});it.onclick=async()=>{doc.historyIdx=i;doc.pdfBytes=new Uint8Array(s.bytes);await reloadPdf(doc);await renderActiveDoc();openTool('history');UIEngine.toast('info','Jumped to: '+s.label)};tl.appendChild(it)})}
-    else tl.innerHTML='<p style="font-size:.78rem;color:var(--text-muted)">No history yet</p>';
+  const buildHistory=c=>{const doc=StorageEngine.active();c.innerHTML=section('Undo / Redo','<div class="btn-group"><button class="btn btn-secondary btn-sm" id="hU">⟲ Undo</button><button class="btn btn-secondary btn-sm" id="hR">⟳ Redo</button></div>')+section('Timeline (click to jump)','<div id="hTL"></div>');
+    on(c,'hU',performUndo);on(c,'hR',performRedo);const tl=c.querySelector('#hTL');
+    if(doc?.history.length)doc.history.forEach((s,i)=>tl.appendChild(el('div',{className:`history-item${i===doc.historyIdx?' current':''}`,textContent:`${s.label} — ${new Date(s.time).toLocaleTimeString()}`,onClick:()=>goHistory(doc,i,'Jumped')})));
+    else tl.innerHTML=hint('No history yet');
   };
 
-  const showShortcuts=()=>{const data=[['Ctrl+O','Open'],['Ctrl+S','Save'],['Ctrl+Z','Undo'],['Ctrl+Y','Redo'],['Ctrl+B','Sidebar'],['Ctrl++/-','Zoom'],['Ctrl+0','Fit Width'],['?','Shortcuts'],['Esc','Close panels']];UIEngine.openModal({title:'Keyboard Shortcuts',body:el('div',{},data.map(([k,d])=>el('div',{style:{display:'flex',justifyContent:'space-between',padding:'5px 0',borderBottom:'1px solid var(--border)',fontSize:'.85rem'}},[el('span',{className:'kbd',textContent:k}),el('span',{textContent:d,style:{color:'var(--text-secondary)'}})])))})};
+  /* ── Tool Panel ── */
+  const TOOLS={text:['Text Tools',buildText],watermark:['Watermark',buildWatermark],images:['Images & Sign',buildImages],pages:['Pages',buildPages],drawing:['Drawing',buildDrawing],markup:['Markup & Stamps',buildMarkup],links:['Links',buildLinks],forms:['Forms',buildForms],search:['Search',buildSearch],convert:['Convert & Optimize',buildConvert],advanced:['Advanced',buildAdvanced],history:['History',buildHistory]};
+  const setActiveNav=t=>{$$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tool===t));$$('.mnav-btn').forEach(n=>n.classList.toggle('active',n.dataset.tool===t))};
+  const openTool=tool=>{
+    cancelModes();clearHits();currentTool=tool;setActiveNav(tool);
+    const panel=$('#toolPanel'),body=$('#toolPanelBody');body.innerHTML='';closeMobileSidebar();
+    if(!TOOLS[tool]){panel.classList.remove('open');return}
+    panel.classList.add('open');$('#toolPanelTitle').textContent=TOOLS[tool][0];body.scrollTop=0;TOOLS[tool][1](body);
+  };
+  /* info-style panels must follow the document; input panels keep what you typed */
+  const refreshPanel=()=>{if(['advanced','history','forms'].includes(currentTool)&&$('#toolPanel').classList.contains('open')){const b=$('#toolPanelBody');b.innerHTML='';TOOLS[currentTool][1](b)}else if(['text','watermark','images','links'].includes(currentTool)){const bar=$('#toolPanelBody .batch-bar'),cnt=StorageEngine.count();if(!!bar!==cnt>1){const b=$('#toolPanelBody');b.innerHTML='';TOOLS[currentTool][1](b)}else if(bar)bar.querySelector('.batch-count').textContent=`${cnt} files open`}if(StorageEngine.count()<2)batchMode=false};
+  const closePanel=()=>{cancelModes();clearHits();$('#toolPanel').classList.remove('open');currentTool='viewer';setActiveNav('viewer')};
+
+  const showShortcuts=()=>{const data=[['Ctrl+O','Open'],['Ctrl+S','Save'],['Ctrl+P','Print'],['Ctrl+F','Search'],['Ctrl+Z','Undo'],['Ctrl+Y / Ctrl+Shift+Z','Redo'],['Ctrl+B','Sidebar'],['Ctrl + / -','Zoom'],['Ctrl+0','Fit Width'],['?','Shortcuts'],['Esc','Cancel / close']];UIEngine.openModal({title:'Keyboard Shortcuts',body:el('div',{},data.map(([k,d])=>el('div',{style:{display:'flex',justifyContent:'space-between',padding:'5px 0',borderBottom:'1px solid var(--border)',fontSize:'.85rem'}},[el('span',{className:'kbd',textContent:k}),el('span',{textContent:d,style:{color:'var(--text-secondary)'}})])))})};
 
   const closeMobileSidebar=()=>{$('#sidebar').classList.remove('mobile-open');$('#sidebarOverlay').classList.remove('visible')};
 
@@ -1095,50 +1169,47 @@ const App=(()=>{
 
   /* ── INIT ── */
   const init=()=>{
+    if(!window.pdfjsLib||!window.PDFLib){UIEngine.toast('error','PDF libraries failed to load. Check your internet and reload.',20000);return}
     buildNav();
-    // Sidebar nav clicks
     $('#sidebarNav').onclick=e=>{const it=e.target.closest('.nav-item');if(it)openTool(it.dataset.tool)};
-    // Mobile nav clicks
     $('#mobileNavInner').onclick=e=>{const b=e.target.closest('.mnav-btn');if(b)openTool(b.dataset.tool)};
-    // Sidebar overlay
     $('#sidebarOverlay').onclick=closeMobileSidebar;
-    // Topbar
     $('#toggleSidebarBtn').onclick=()=>{if(isMobile()){$('#sidebar').classList.toggle('mobile-open');$('#sidebarOverlay').classList.toggle('visible')}else $('#sidebar').classList.toggle('collapsed')};
+    const save=()=>{const d=StorageEngine.active();if(d){ExportEngine.clearCache();ExportEngine.saveDoc(d)}else UIEngine.toast('info','Open a PDF first')};
     $('#openFileBtn').onclick=()=>$('#fileInput').click();
-    $('#saveBtn').onclick=()=>{const d=StorageEngine.active();if(d){ExportEngine.clearCache();ExportEngine.saveDoc(d)}else UIEngine.toast('info','No doc')};
+    $('#saveBtn').onclick=save;
     $('#saveAllBtn').onclick=()=>ExportEngine.saveAll();
     $('#undoBtn').onclick=performUndo;$('#redoBtn').onclick=performRedo;
     $('#zoomInBtn').onclick=zoomIn;$('#zoomOutBtn').onclick=zoomOut;
-    $('#fitWidthBtn')?.addEventListener('click',fitWidth);
-    $('#toggleThumbsBtn')?.addEventListener('click',()=>$('#thumbPanel').classList.toggle('open'));
-    $('#themeToggleBtn')?.addEventListener('click',UIEngine.toggleTheme);
-    $('#helpBtn')?.addEventListener('click',showShortcuts);
-    $('#closeToolPanel').onclick=()=>{$('#toolPanel').classList.remove('open');endPlacement();drawingMode=null;$$('.drawing-canvas').forEach(c=>c.remove());$$('.wm-drag-overlay').forEach(c=>c.remove());$$('.nav-item').forEach(n=>n.classList.remove('active'));$$('.mnav-btn').forEach(n=>n.classList.remove('active'));$$('.nav-item')[0]?.classList.add('active');$$('.mnav-btn')[0]?.classList.add('active');currentTool='viewer'};
-    // File input
+    $('#fitWidthBtn').onclick=fitWidth;
+    $('#toggleThumbsBtn').onclick=()=>{$('#thumbPanel').classList.toggle('open');renderThumbs(StorageEngine.active())};
+    $('#themeToggleBtn').onclick=UIEngine.toggleTheme;
+    $('#helpBtn').onclick=showShortcuts;
+    $('#closeToolPanel').onclick=closePanel;
     $('#fileInput').onchange=e=>{if(e.target.files?.length)openFiles([...e.target.files]);e.target.value=''};
     $('#welcomeUpload').onclick=()=>$('#fileInput').click();
-    // Drag & drop
-    const vw=$('#viewerArea');let dc=0;
-    vw.addEventListener('dragenter',e=>{e.preventDefault();dc++;$('#dropZone').classList.add('visible')});
-    vw.addEventListener('dragleave',e=>{e.preventDefault();dc--;if(dc<=0){dc=0;$('#dropZone').classList.remove('visible')}});
-    vw.addEventListener('dragover',e=>e.preventDefault());
-    vw.addEventListener('drop',e=>{e.preventDefault();dc=0;$('#dropZone').classList.remove('visible');const fs=[...e.dataTransfer.files].filter(f=>f.name.endsWith('.pdf')||f.type==='application/pdf');if(fs.length)openFiles(fs);else UIEngine.toast('warning','Only PDF files')});
-    // Keyboard shortcuts
-    document.addEventListener('keydown',e=>{const ctrl=e.ctrlKey||e.metaKey;if(ctrl&&e.key==='o'){e.preventDefault();$('#fileInput').click()}else if(ctrl&&e.key==='s'){e.preventDefault();const d=StorageEngine.active();if(d){ExportEngine.clearCache();ExportEngine.saveDoc(d)}}else if(ctrl&&e.key==='z'&&!e.shiftKey){e.preventDefault();performUndo()}else if(ctrl&&(e.key==='y'||(e.key==='z'&&e.shiftKey))){e.preventDefault();performRedo()}else if(ctrl&&e.key==='b'){e.preventDefault();$('#sidebar').classList.toggle('collapsed')}else if(ctrl&&e.key==='='){e.preventDefault();zoomIn()}else if(ctrl&&e.key==='-'){e.preventDefault();zoomOut()}else if(ctrl&&e.key==='0'){e.preventDefault();fitWidth()}else if(e.key==='?'&&!ctrl)showShortcuts();else if(e.key==='Escape'){UIEngine.closeModal();$('#toolPanel').classList.remove('open');endPlacement();closeMobileSidebar()}});
-    // Scroll tracking for thumbnails
-    $('#viewerArea').addEventListener('scroll',()=>{const pn=getCurrentPageNum();$$('.thumb-item').forEach((t,i)=>t.classList.toggle('active',i+1===pn))});
-    // Cleanup
-    window.addEventListener('beforeunload',()=>{StorageEngine.all().forEach(d=>{if(d.pdfDoc)d.pdfDoc.destroy()})});
+    /* Drag & drop anywhere in the window */
+    let depth=0;const isFile=e=>[...(e.dataTransfer?.types||[])].includes('Files'),drop=$('#dropZone');
+    window.addEventListener('dragenter',e=>{if(!isFile(e))return;e.preventDefault();depth++;drop.classList.add('visible')});
+    window.addEventListener('dragleave',e=>{if(!isFile(e))return;if(--depth<=0){depth=0;drop.classList.remove('visible')}});
+    window.addEventListener('dragover',e=>{if(isFile(e))e.preventDefault()});
+    window.addEventListener('drop',e=>{if(!isFile(e))return;e.preventDefault();depth=0;drop.classList.remove('visible');openFiles([...e.dataTransfer.files])});
+    document.addEventListener('keydown',e=>{const ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),typing=e.target.matches?.('input,textarea,select');
+      if(e.key==='Escape'){UIEngine.closeModal();closePanel();closeMobileSidebar();return}
+      if(ctrl&&k==='o'){e.preventDefault();$('#fileInput').click()}else if(ctrl&&k==='s'){e.preventDefault();save()}else if(ctrl&&k==='p'){e.preventDefault();printDoc()}else if(ctrl&&k==='f'){e.preventDefault();openTool('search');$('#sq').focus()}
+      else if(typing)return;
+      else if(ctrl&&k==='z'&&!e.shiftKey){e.preventDefault();performUndo()}else if(ctrl&&(k==='y'||(k==='z'&&e.shiftKey))){e.preventDefault();performRedo()}else if(ctrl&&k==='b'){e.preventDefault();$('#sidebar').classList.toggle('collapsed')}else if(ctrl&&(k==='='||k==='+')){e.preventDefault();zoomIn()}else if(ctrl&&k==='-'){e.preventDefault();zoomOut()}else if(ctrl&&k==='0'){e.preventDefault();fitWidth()}else if(e.key==='?'&&!ctrl)showShortcuts()});
+    let tick=false;$('#viewerArea').addEventListener('scroll',()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;const pn=getCurrentPageNum();$$('.thumb-item').forEach((t,i)=>t.classList.toggle('active',i+1===pn))})});
+    window.addEventListener('beforeunload',e=>{if(StorageEngine.all().some(d=>d.modified||d.drawings.size)){e.preventDefault();e.returnValue=''}});
     updateWelcome();updateStatus();
   };
 
-  return{init,openFiles,openTool,getCurrentPageNum};
+  return{init,openFiles,openTool,getCurrentPageNum,flushDrawings};
 })();
 
 const updateStatus=()=>{const docs=StorageEngine.all();const a=StorageEngine.active();$('#statusFiles').textContent=`Files: ${docs.length}`;$('#statusPages').textContent=`Pages: ${a?.pageCount||0}`;$('#statusZoom').textContent=`Zoom: ${Math.round((a?.zoom||1)*100)}%`;$('#statusQueue').textContent=`Queue: ${RenderEngine.depth()}`;let tb=0;docs.forEach(d=>{tb+=d.pdfBytes?.length||0});$('#statusMem').textContent=`Mem: ~${(tb/(1024*1024)).toFixed(1)}MB`};
 
 document.addEventListener('DOMContentLoaded',()=>App.init());
 </script>
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v833ccba57c9e4d2798f2e76cebdd09a11778172276447" integrity="sha512-57MDmcccJXYtNnH+ZiBwzC4jb2rvgVCEokYN+L/nLlmO8rfYT/gIpW2A569iJ/3b+0UEasghjuZH/ma3wIs/EQ==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
